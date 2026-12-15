@@ -1,0 +1,53 @@
+import { useEffect } from 'react';
+import { RouterProvider } from 'react-router';
+import { MotionConfig } from 'motion/react';
+import { router } from './router';
+import { PWAUpdater } from './PWAUpdater';
+import { Toaster } from '@/components/ui/Toast';
+import { ConfirmHost } from '@/components/ui/Confirm';
+import { FormHost } from '@/components/shared/FormHost';
+import { AddToShoppingHost } from '@/features/shopping/AddToShoppingModal';
+import { LogoMark } from '@/components/shared/Logo';
+import { useThemeSync } from '@/hooks/useTheme';
+import { usePrefs } from '@/hooks/usePrefs';
+import { useProfile } from '@/hooks/useData';
+import { useBackgroundJobs } from '@/hooks/useBackgroundJobs';
+import { requestPersistence } from '@/storage/files';
+
+function Splash() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center">
+      <LogoMark size={56} className="animate-pulse" />
+    </div>
+  );
+}
+
+export default function App() {
+  useThemeSync();
+  const motionPref = usePrefs((s) => s.motion);
+  const profile = useProfile();
+  const onboarded = !!profile?.onboarded;
+  useBackgroundJobs(onboarded);
+
+  useEffect(() => {
+    // Solicita almacenamiento persistente para que el navegador no borre los datos.
+    requestPersistence().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (profile === undefined) return;
+    const path = router.state.location.pathname;
+    if (!onboarded && path !== '/bienvenida') router.navigate('/bienvenida', { replace: true });
+  }, [profile, onboarded]);
+
+  return (
+    <MotionConfig reducedMotion={motionPref === 'reduced' ? 'always' : motionPref === 'full' ? 'never' : 'user'}>
+      {profile === undefined ? <Splash /> : <RouterProvider router={router} />}
+      <FormHost />
+      <AddToShoppingHost />
+      <ConfirmHost />
+      <Toaster />
+      <PWAUpdater />
+    </MotionConfig>
+  );
+}
