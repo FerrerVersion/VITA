@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowDown, ArrowUp, Bell, Database, Download, HardDrive, Info, LayoutGrid, Monitor, Moon, Palette, RefreshCw, RotateCcw, Shield, SlidersHorizontal, Sun, Trash2, Upload, User, Wifi, WifiOff, X, Plus, Smartphone, Eraser } from 'lucide-react';
+import { Bell, Database, Download, HardDrive, Info, LayoutDashboard, LayoutGrid, Monitor, Moon, Palette, RefreshCw, RotateCcw, Shield, SlidersHorizontal, Sun, Trash2, Upload, User, Wifi, WifiOff, Smartphone, Eraser } from 'lucide-react';
 import { db } from '@/database/db';
 import { DB_VERSION } from '@/database/migrations';
 import { Page, PageHeader } from '@/components/layout/Page';
@@ -11,11 +11,13 @@ import { ProgressBar } from '@/components/ui/Progress';
 import { toast } from '@/components/ui/Toast';
 import { confirm } from '@/components/ui/Confirm';
 import { Avatar } from '@/components/ui/Media';
-import { usePrefs, NOTIFICATION_CATEGORIES, DEFAULT_NAV } from '@/hooks/usePrefs';
+import { usePrefs, NOTIFICATION_CATEGORIES } from '@/hooks/usePrefs';
+import { Row, Section } from './SettingsUI';
+import { HomeCustomizeSection, NavigationSection } from './CustomizeSections';
 import { useProfile } from '@/hooks/useData';
 import { useInstallPrompt, useOnline } from '@/hooks/usePWA';
 import { useSWState } from '@/app/PWAUpdater';
-import { MODULES, MODULE_BY_KEY } from '@/constants/modules';
+import { MODULE_BY_KEY } from '@/constants/modules';
 import { COLOR_SWATCHES } from '@/constants/options';
 import { requestNativePermission, evaluateNotifications } from '@/services/notifications';
 import { APP_VERSION, BACKUP_FORMAT, clearTables, deleteAllData, exportBackup, exportTableJSON, importBackup, readBackupManifest, type BackupManifest, type ImportResult } from '@/services/backup';
@@ -53,37 +55,14 @@ const MODULE_TABLES: { key: string; tables: string[] }[] = [
 
 const SECTIONS = [
   { id: 'apariencia', label: 'Apariencia', icon: Palette },
-  { id: 'navegacion', label: 'Navegación', icon: LayoutGrid },
+  { id: 'inicio', label: 'Personalizar inicio', icon: LayoutDashboard },
+  { id: 'navegacion', label: 'Barra de navegación', icon: LayoutGrid },
   { id: 'preferencias', label: 'Preferencias', icon: SlidersHorizontal },
   { id: 'notificaciones', label: 'Notificaciones', icon: Bell },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: HardDrive },
   { id: 'datos', label: 'Copias y datos', icon: Database },
   { id: 'info', label: 'Información', icon: Info },
 ];
-
-function Section({ id, title, icon: Icon, description, children }: { id: string; title: string; icon: typeof Palette; description?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="card scroll-mt-24 p-5">
-      <header className="mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold"><Icon size={19} className="text-accent-strong" /> {title}</h2>
-        {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
-      </header>
-      <div className="space-y-5">{children}</div>
-    </section>
-  );
-}
-
-function Row({ label, description, children }: { label: string; description?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="font-medium">{label}</p>
-        {description && <p className="text-sm text-muted">{description}</p>}
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
 
 export default function SettingsPage() {
   const profile = useProfile();
@@ -113,6 +92,7 @@ export default function SettingsPage() {
             <User size={18} className="text-muted" />
           </Link>
           <AppearanceSection />
+          <HomeCustomizeSection />
           <NavigationSection />
           <PreferencesSection />
           <NotificationsSection />
@@ -143,45 +123,6 @@ function AppearanceSection() {
       <Row label="Animaciones" description="«Reducidas» minimiza el movimiento en toda la aplicación">
         <Segmented value={motion} onChange={(v) => set({ motion: v })} layoutId="motion" options={[{ value: 'auto', label: 'Sistema' }, { value: 'full', label: 'Completas' }, { value: 'reduced', label: 'Reducidas' }]} />
       </Row>
-    </Section>
-  );
-}
-
-function NavigationSection() {
-  const { navItems, set } = usePrefs();
-  const candidates = MODULES.filter((m) => !navItems.includes(m.key) && !['settings', 'profile'].includes(m.key));
-  const move = (i: number, d: number) => {
-    const n = [...navItems];
-    [n[i], n[i + d]] = [n[i + d], n[i]];
-    set({ navItems: n });
-  };
-  return (
-    <Section id="navegacion" title="Navegación" icon={LayoutGrid} description="Elige hasta 4 accesos para la barra inferior del móvil. «Más» siempre aparece al final.">
-      <ul className="space-y-2">
-        {navItems.map((k, i) => {
-          const m = MODULE_BY_KEY[k];
-          if (!m) return null;
-          return (
-            <li key={k} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
-              <m.icon size={18} style={{ color: m.color }} />
-              <span className="flex-1 font-medium">{m.short ?? m.label}</span>
-              <Button size="sm" variant="ghost" icon={ArrowUp} aria-label="Subir" disabled={i === 0} onClick={() => move(i, -1)} />
-              <Button size="sm" variant="ghost" icon={ArrowDown} aria-label="Bajar" disabled={i === navItems.length - 1} onClick={() => move(i, 1)} />
-              <Button size="sm" variant="ghost" icon={X} aria-label="Quitar" disabled={navItems.length <= 1} onClick={() => set({ navItems: navItems.filter((x) => x !== k) })} />
-            </li>
-          );
-        })}
-      </ul>
-      {navItems.length < 4 && (
-        <div className="flex flex-wrap gap-2">
-          {candidates.map((m) => (
-            <button key={m.key} type="button" onClick={() => set({ navItems: [...navItems, m.key] })} className="flex items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-sm hover:border-accent hover:text-accent-strong">
-              <Plus size={13} /> {m.short ?? m.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <Button size="sm" variant="secondary" icon={RotateCcw} onClick={() => set({ navItems: DEFAULT_NAV })}>Restablecer navegación</Button>
     </Section>
   );
 }
@@ -443,8 +384,11 @@ function DataSection() {
           <Button variant="secondary" icon={Trash2} onClick={async () => {
             if (!(await confirm({ title: '¿Eliminar todos los datos?', message: 'Se borrarán todas las tareas, listas, eventos, fotos, documentos y demás registros. Tu configuración se mantiene.', confirmLabel: 'Eliminar todo', danger: true }))) return;
             const profile = await db.profile.get('me');
+            const settings = await db.settings.toArray();
             await deleteAllData();
             if (profile) await db.profile.put(profile);
+            // La personalización (Inicio, barra inferior) es configuración, no datos: se conserva.
+            if (settings.length) await db.settings.bulkPut(settings);
             toast.success('Todos los datos se han eliminado');
           }}>Eliminar todos los datos</Button>
           <Button variant="secondary" icon={RotateCcw} onClick={async () => {

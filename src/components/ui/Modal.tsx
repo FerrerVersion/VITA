@@ -33,6 +33,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     if (!open) return;
     openCount++;
     document.body.style.overflow = 'hidden';
+    document.documentElement.classList.add('modal-open');
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -48,7 +49,10 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     }, 60);
     return () => {
       openCount--;
-      if (openCount <= 0) document.body.style.overflow = '';
+      if (openCount <= 0) {
+        document.body.style.overflow = '';
+        document.documentElement.classList.remove('modal-open');
+      }
       window.removeEventListener('keydown', onKey);
       clearTimeout(t);
       prev?.focus?.();
@@ -62,7 +66,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" role="presentation">
+        <div className="fixed inset-0 z-[60] flex items-end justify-center px-safe pb-[var(--kb-inset,0px)] sm:items-center sm:p-6" role="presentation">
           <motion.div className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} />
           <motion.div
             ref={panelRef}
@@ -71,8 +75,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             aria-label={typeof title === 'string' ? title : undefined}
             tabIndex={-1}
             className={cn(
-              'relative flex w-full flex-col bg-elev shadow-lift outline-none',
-              sheet ? 'max-h-[92dvh] rounded-t-3xl pb-safe' : isMobile ? 'h-[100dvh] pt-safe pb-safe' : 'max-h-[88vh] rounded-3xl border border-line',
+              'relative flex w-full max-w-full min-w-0 flex-col bg-elev shadow-lift outline-none',
+              sheet ? 'max-h-[calc(92dvh-var(--kb-inset,0px))] rounded-t-3xl pb-safe' : isMobile ? 'h-[calc(100dvh-var(--kb-inset,0px))] pt-safe pb-safe' : 'max-h-[88dvh] rounded-3xl border border-line',
               widths[size],
               className,
             )}
@@ -106,7 +110,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6">{children}</div>
-            {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5 sm:px-6">{footer}</div>}
+            {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 sm:px-6">{footer}</div>}
           </motion.div>
         </div>
       )}

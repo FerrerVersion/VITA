@@ -13,6 +13,7 @@ import { usePrefs } from '@/hooks/usePrefs';
 import { useProfile } from '@/hooks/useData';
 import { useBackgroundJobs } from '@/hooks/useBackgroundJobs';
 import { requestPersistence } from '@/storage/files';
+import { ensureUiLayout } from '@/services/uiLayout';
 
 function Splash() {
   return (
@@ -32,6 +33,8 @@ export default function App() {
   useEffect(() => {
     // Solicita almacenamiento persistente para que el navegador no borre los datos.
     requestPersistence().catch(() => undefined);
+    // Guarda en IndexedDB la personalización de Inicio y de la barra inferior (migra la de versiones anteriores).
+    ensureUiLayout().catch(() => undefined);
   }, []);
 
   useEffect(() => {

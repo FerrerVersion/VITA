@@ -22,11 +22,11 @@ export function AppShell() {
   const outlet = useOutlet();
   const section = loc.pathname.split('/')[1] || 'home';
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh w-full max-w-full">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col px-safe">
         <MobileTopBar />
-        <main id="main" className="flex-1">
+        <main id="main" className="min-w-0 flex-1">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={section + (loc.pathname.split('/')[2] ? ':detail' : '')}

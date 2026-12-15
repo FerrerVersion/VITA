@@ -33,6 +33,19 @@ Otros scripts: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`
 
 Integraciones entre módulos: los gastos de mascotas, vehículos, mantenimiento y viajes se crean como movimientos vinculados; recetas y menús envían ingredientes a la compra (descontando inventario); fechas de todos los módulos aparecen en el calendario y en las notificaciones.
 
+## Personalización
+
+- **Ajustes → Personalizar inicio** (también desde el botón de la cabecera de Inicio y el enlace «Personalizar inicio» al final de la página): 25 secciones con icono, nombre, descripción e interruptor; orden por arrastrar y soltar o con flechas; activar todas, desactivar todas y restaurar. Inicio no se puede reordenar directamente.
+- **Ajustes → Barra de navegación**: Inicio y Más son fijos; los tres accesos centrales se eligen entre todos los módulos y se ordenan igual.
+- Se guarda automáticamente en IndexedDB (tabla `settings`, clave `ui-layout`), se incluye en las copias `.vita` y se conserva al «Eliminar todos los datos». Ocultar una sección no borra datos.
+
+## Comportamiento tipo app nativa
+
+- Sin zoom por pellizco ni doble toque (viewport, `touch-action: pan-x pan-y` y bloqueo de los gestos de Safari), y sin zoom al enfocar campos: en táctil y pantallas < 1024 px los campos usan 16 px.
+- El zoom de accesibilidad del sistema y el zoom con teclado (Ctrl/Cmd + / −) siguen funcionando.
+- Sin desplazamiento horizontal: `overflow-x` recortado en `html`/`body`/`#root` y componentes que se ajustan al ancho (los selectores segmentados se desplazan por dentro si no caben).
+- Cabecera fija, barra inferior fija, áreas seguras del iPhone (también en horizontal). Con el teclado virtual abierto se ocultan la barra y el botón flotante, y los paneles inferiores se colocan por encima del teclado.
+
 ## Datos y copias de seguridad
 
 - IndexedDB vía Dexie; todos los registros tienen UUID, `createdAt` y `updatedAt`; el dinero se guarda en céntimos (enteros).
@@ -57,7 +70,7 @@ Stack: React 19, TypeScript, Vite 7, Tailwind CSS 4, Motion, Lucide, React Route
 
 ## Verificación realizada
 
-- `tsc` sin errores, ESLint sin avisos, 28 pruebas (8 ficheros) superadas: dinero y categorías, recurrencia, finanzas compartidas, consumo de vehículos, base de datos (CRUD, cascada y deshacer, duplicados, deduplicación de notificaciones, gastos vinculados), copia de seguridad (exportar/importar/combinar/reemplazar/archivo inválido) y formularios.
+- `tsc` sin errores, ESLint sin avisos, 41 pruebas (10 ficheros) superadas (incluye personalización de Inicio/navegación y bloqueo de zoom/teclado): dinero y categorías, recurrencia, finanzas compartidas, consumo de vehículos, base de datos (CRUD, cascada y deshacer, duplicados, deduplicación de notificaciones, gastos vinculados), copia de seguridad (exportar/importar/combinar/reemplazar/archivo inválido) y formularios.
 - Compilación de producción con service worker (precaché ~2 MB).
 - Navegador: las 29 rutas cargan sin errores; sin desbordamiento horizontal a 320, 390, 430, 768, 1024, 1280 y 1920 px; tema claro y oscuro; flujos probados a mano: alta inicial, tareas, compra, gasto, viaje (equipaje), receta (escalado, a la compra con fusión de cantidades), menú semanal → compra, calendario; aviso de nueva versión; funcionamiento sin servidor (offline) tras la primera carga.
 
@@ -68,4 +81,5 @@ Stack: React 19, TypeScript, Vite 7, Tailwind CSS 4, Motion, Lucide, React Route
 - El bloque de gráficas (Recharts) pesa ~510 KB; se carga de forma diferida.
 - No hay pruebas E2E automatizadas (Playwright); la verificación de interfaz se hizo manualmente.
 - No se probó a mano en el navegador: exportar/importar `.vita` desde la interfaz (sí cubierto por pruebas automáticas), subida de documentos, modo cocina a pantalla completa y notificaciones nativas del sistema.
+- El bloqueo de zoom y el ajuste al teclado se han verificado en Chrome (emulación móvil) y con pruebas automáticas; falta probarlos en un iPhone real con Safari y como PWA instalada.
 - Las notificaciones solo se comprueban mientras la app está abierta (no hay servidor push, por diseño).

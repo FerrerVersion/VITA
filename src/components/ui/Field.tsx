@@ -61,7 +61,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   },
 );
 
-export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: string; description?: string; disabled?: boolean }) {
+export function Switch({ checked, onChange, label, description, disabled, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label?: string; description?: string; disabled?: boolean; ariaLabel?: string }) {
   const id = useId();
   return (
     <label htmlFor={id} className={cn('flex cursor-pointer items-center justify-between gap-4 py-1', disabled && 'opacity-50')}>
@@ -76,6 +76,7 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', checked ? 'bg-accent' : 'bg-surface-3')}
@@ -148,7 +149,7 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 export function Segmented<T extends string>({ value, onChange, options, size = 'md', className, layoutId }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; size?: 'sm' | 'md'; className?: string; layoutId?: string }) {
   const lid = useId();
   return (
-    <div role="tablist" className={cn('inline-flex rounded-xl bg-surface-2 p-1', className)}>
+    <div role="tablist" className={cn('scroll-x scrollbar-none inline-flex max-w-full rounded-xl bg-surface-2 p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -156,7 +157,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn('relative flex-1 rounded-lg font-semibold whitespace-nowrap transition-colors', size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-[13px]', value === o.value ? 'text-ink' : 'text-muted hover:text-ink-2')}
+          className={cn('relative flex-1 shrink-0 rounded-lg font-semibold whitespace-nowrap transition-colors', size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-[13px]', value === o.value ? 'text-ink' : 'text-muted hover:text-ink-2')}
         >
           {value === o.value && <motion.span layoutId={layoutId ?? lid} className="absolute inset-0 rounded-lg bg-surface shadow-soft" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
           <span className="relative flex items-center justify-center gap-1.5">{o.label}</span>

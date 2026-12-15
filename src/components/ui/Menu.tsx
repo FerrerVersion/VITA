@@ -65,7 +65,7 @@ function MenuPanel({ items, pos, onClose }: { items: MenuEntry[]; pos: Pos; onCl
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}
       transition={{ type: 'spring', stiffness: 600, damping: 35 }}
       style={{ left: adjusted.x, top: adjusted.y, transformOrigin: 'top left' }}
-      className="fixed z-[80] min-w-[200px] overflow-hidden rounded-2xl border border-line bg-elev p-1.5 shadow-lift"
+      className="fixed z-[80] max-w-[calc(100vw-16px)] min-w-[200px] overflow-hidden rounded-2xl border border-line bg-elev p-1.5 shadow-lift"
     >
       {items.map((it, i) =>
         it === 'divider' ? (

@@ -89,7 +89,9 @@ export function QuickCreate({ variant = 'fab' }: { variant?: 'fab' | 'sidebar' |
         onClick={() => setOpen((o) => !o)}
         whileTap={{ scale: 0.9 }}
         animate={{ rotate: open ? 45 : 0 }}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-[71] flex size-14 items-center justify-center rounded-2xl bg-accent text-white shadow-[0_12px_28px_-8px_var(--accent)] lg:hidden"
+        data-hide-on-keyboard
+        data-fab
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom)+84px)] z-[71] flex size-14 items-center justify-center rounded-2xl bg-accent text-white shadow-[0_12px_28px_-8px_var(--accent)] lg:hidden"
       >
         <Plus size={26} strokeWidth={2.4} />
       </motion.button>
