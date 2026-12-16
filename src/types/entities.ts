@@ -107,6 +107,13 @@ export interface Task extends BaseRecord {
   seriesId?: ID;
   completedAt?: string;
   archived?: 0 | 1;
+  /** VITA 2.0: proyecto y fase a los que pertenece, y tareas de las que depende. */
+  projectId?: ID;
+  phaseId?: ID;
+  dependsOn?: ID[];
+  /** Columna del tablero Kanban del proyecto (por defecto se deriva del estado). */
+  board?: 'todo' | 'doing' | 'review' | 'done';
+  favorite?: 0 | 1;
 }
 
 export interface ShoppingList extends BaseRecord {
@@ -302,6 +309,15 @@ export interface Transaction extends BaseRecord {
   budgetId?: ID;
   /** Registro de origen (repostaje, visita al veterinario…) para no duplicar el gasto al editar. */
   sourceId?: ID;
+  /** VITA 2.0 */
+  subscriptionId?: ID;
+  loanId?: ID;
+  homeId?: ID;
+  projectId?: ID;
+  /** Moneda original y tipo de cambio manual usado (importe ya convertido a la moneda de la cuenta). */
+  originalCurrency?: string;
+  originalAmount?: Cents;
+  fxRate?: number;
 }
 
 export interface Settlement extends BaseRecord {
@@ -441,6 +457,11 @@ export interface Trip extends BaseRecord {
   status: TripStatus;
   notes?: string;
   destinationId?: ID;
+  /** VITA 2.0: presupuesto diario, por categoría y monedas con cambio manual. */
+  dailyBudget?: Cents;
+  categoryBudgets?: Record<string, Cents>;
+  currencies?: { code: string; rate: number }[];
+  favorite?: 0 | 1;
 }
 
 export type TripItemKind = 'activity' | 'lodging' | 'transport' | 'packing' | 'place' | 'todo';
@@ -603,6 +624,14 @@ export interface Vehicle extends BaseRecord {
   purchaseDate?: ISODate;
   purchasePrice?: Cents;
   info?: string;
+  /** VITA 2.0: ficha técnica ampliada. */
+  engine?: string;
+  engineCode?: string;
+  displacement?: number;
+  transmission?: string;
+  vin?: string;
+  currentValue?: Cents;
+  favorite?: 0 | 1;
 }
 
 export type VehicleRecordKind =
@@ -617,7 +646,11 @@ export type VehicleRecordKind =
   | 'insurance'
   | 'tax'
   | 'custom'
-  | 'fuel';
+  | 'fuel'
+  | 'breakdown'
+  | 'part'
+  | 'modification'
+  | 'parking';
 
 export interface VehicleRecord extends BaseRecord {
   vehicleId: ID;
@@ -634,6 +667,17 @@ export interface VehicleRecord extends BaseRecord {
   liters?: number;
   pricePerLiter?: number; // euros por litro (3 decimales)
   fullTank?: boolean;
+  /** VITA 2.0: averías, piezas y modificaciones. */
+  status?: string;
+  symptoms?: string;
+  obdCode?: string;
+  diagnosis?: string;
+  estimate?: Cents;
+  parts?: string;
+  brand?: string;
+  reference?: string;
+  warrantyUntil?: ISODate;
+  planned?: boolean;
 }
 
 export interface DocumentRecord extends BaseRecord {
@@ -651,7 +695,7 @@ export interface DocumentRecord extends BaseRecord {
   relatedId?: ID;
 }
 
-export type RelatedType = 'trip' | 'vehicle' | 'transaction' | 'pet' | 'maintenance' | 'goal';
+export type RelatedType = 'trip' | 'vehicle' | 'transaction' | 'pet' | 'maintenance' | 'goal' | 'loan' | 'home' | 'project' | 'subscription' | 'homeItem';
 
 /* ---------- Sistema ---------- */
 
@@ -666,6 +710,8 @@ export interface AppNotification {
   read: 0 | 1;
   /** Descartada por el usuario: se oculta pero conserva la clave para no volver a generarse. */
   dismissed?: 0 | 1;
+  /** Pospuesta hasta esta fecha y hora (ISO): mientras tanto no aparece ni cuenta como no leída. */
+  snoozedUntil?: string;
 }
 
 export type NotificationCategory =
@@ -681,14 +727,23 @@ export type NotificationCategory =
   | 'vehicles'
   | 'pets'
   | 'documents'
-  | 'summary';
+  | 'summary'
+  | 'habits'
+  | 'finance'
+  | 'homes'
+  | 'automations';
 
 export interface Activity {
   id: ID;
   module: string;
-  action: 'created' | 'updated' | 'completed' | 'deleted';
+  action: 'created' | 'updated' | 'completed' | 'deleted' | 'restored' | 'automation';
   title: string;
   link?: string;
+  table?: string;
+  recordId?: ID;
+  detail?: string;
+  /** Minutos de actividad registrados (concentración). */
+  minutes?: number;
   createdAt: string;
 }
 

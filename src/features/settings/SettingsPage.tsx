@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Bell, Database, Download, HardDrive, Info, LayoutDashboard, LayoutGrid, Monitor, Moon, Palette, RefreshCw, RotateCcw, Shield, SlidersHorizontal, Sun, Trash2, Upload, User, Wifi, WifiOff, Smartphone, Eraser } from 'lucide-react';
+import { Rows3, Zap, Bell, Database, Download, HardDrive, Info, LayoutDashboard, LayoutGrid, Monitor, Moon, Palette, RefreshCw, RotateCcw, Shield, SlidersHorizontal, Sun, Trash2, Upload, User, Wifi, WifiOff, Smartphone, Eraser } from 'lucide-react';
 import { db } from '@/database/db';
 import { DB_VERSION } from '@/database/migrations';
 import { Page, PageHeader } from '@/components/layout/Page';
@@ -14,6 +14,9 @@ import { Avatar } from '@/components/ui/Media';
 import { usePrefs, NOTIFICATION_CATEGORIES } from '@/hooks/usePrefs';
 import { Row, Section } from './SettingsUI';
 import { HomeCustomizeSection, NavigationSection } from './CustomizeSections';
+import { CsvImport } from './CsvImport';
+import { exportTableCSV } from '@/services/csv';
+import { DisplaySection, QuickActionsSection, TrashSettingsSection } from './V2Sections';
 import { useProfile } from '@/hooks/useData';
 import { useInstallPrompt, useOnline } from '@/hooks/usePWA';
 import { useSWState } from '@/app/PWAUpdater';
@@ -51,14 +54,32 @@ const MODULE_TABLES: { key: string; tables: string[] }[] = [
   { key: 'vehicles', tables: ['vehicles', 'vehicleRecords'] },
   { key: 'documents', tables: ['documents'] },
   { key: 'notifications', tables: ['notifications'] },
+  { key: 'habits', tables: ['habits', 'habitLogs'] },
+  { key: 'routines', tables: ['routines', 'routineRuns'] },
+  { key: 'health', tables: ['healthLogs', 'foods'] },
+  { key: 'training', tables: ['exercises', 'workoutTemplates', 'workoutSessions'] },
+  { key: 'journal', tables: ['journal'] },
+  { key: 'projects', tables: ['projects', 'projectPhases'] },
+  { key: 'homes', tables: ['homes', 'homeRooms', 'homeBills', 'homeItems'] },
+  { key: 'subscriptions', tables: ['subscriptions', 'subscriptionEvents'] },
+  { key: 'loans', tables: ['loans', 'loanPayments'] },
+  { key: 'wealth', tables: ['wealthItems', 'wealthSnapshots'] },
+  { key: 'monthlyClose', tables: ['monthlyCloses'] },
+  { key: 'automations', tables: ['automations', 'automationRuns', 'proposals'] },
+  { key: 'templates', tables: ['templates'] },
+  { key: 'tags', tables: ['tags', 'tagLinks'] },
+  { key: 'trash', tables: ['trash'] },
 ];
 
 const SECTIONS = [
   { id: 'apariencia', label: 'Apariencia', icon: Palette },
+  { id: 'vista', label: 'Tamaño y densidad', icon: Rows3 },
   { id: 'inicio', label: 'Personalizar inicio', icon: LayoutDashboard },
+  { id: 'creacion-rapida', label: 'Creación rápida', icon: Zap },
   { id: 'navegacion', label: 'Barra de navegación', icon: LayoutGrid },
   { id: 'preferencias', label: 'Preferencias', icon: SlidersHorizontal },
   { id: 'notificaciones', label: 'Notificaciones', icon: Bell },
+  { id: 'papelera', label: 'Papelera', icon: Trash2 },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: HardDrive },
   { id: 'datos', label: 'Copias y datos', icon: Database },
   { id: 'info', label: 'Información', icon: Info },
@@ -92,10 +113,13 @@ export default function SettingsPage() {
             <User size={18} className="text-muted" />
           </Link>
           <AppearanceSection />
+          <DisplaySection />
           <HomeCustomizeSection />
           <NavigationSection />
+          <QuickActionsSection />
           <PreferencesSection />
           <NotificationsSection />
+          <TrashSettingsSection />
           <StorageSection />
           <DataSection />
           <InfoSection />
@@ -293,6 +317,7 @@ function DataSection() {
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [result, setResult] = useState<ImportResult | null>(null);
   const [moduleKey, setModuleKey] = useState('tasks');
+  const [csvOpen, setCsvOpen] = useState(false);
 
   const doExport = async () => {
     setBusy(true);
@@ -366,6 +391,9 @@ function DataSection() {
           <Button variant="secondary" icon={Download} onClick={async () => {
             for (const t of mod.tables) download(await exportTableJSON(t), `vita-${t}-${fmt(new Date(), 'yyyy-MM-dd')}.json`);
           }}>Exportar JSON</Button>
+          <Button variant="secondary" icon={Download} onClick={async () => {
+            for (const t of mod.tables) download(await exportTableCSV(t), `vita-${t}-${fmt(new Date(), 'yyyy-MM-dd')}.csv`);
+          }}>Exportar CSV</Button>
           <Button variant="ghost" icon={Trash2} className="text-danger" onClick={async () => {
             const n = (await Promise.all(mod.tables.map((t) => db.table(t).count()))).reduce((a, b) => a + b, 0);
             if (!n) return toast.info('Este módulo no tiene datos');
@@ -375,6 +403,13 @@ function DataSection() {
             toast.success('Datos del módulo eliminados');
           }}>Eliminar datos</Button>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-line p-4">
+        <p className="font-semibold">Importar desde CSV</p>
+        <p className="mb-3 text-sm text-muted">Movimientos del banco, tareas, contactos o inventario. Revisas columnas, errores y duplicados antes de importar.</p>
+        <Button variant="secondary" icon={Upload} onClick={() => setCsvOpen(true)}>Importar CSV</Button>
+        <CsvImport open={csvOpen} onClose={() => setCsvOpen(false)} />
       </div>
 
       <div className="rounded-2xl border border-danger/30 p-4">

@@ -10,6 +10,8 @@ const relations: FieldDef[] = [
   { name: 'vehicleId', label: 'Vehículo', type: 'relation', relation: { table: 'vehicles', label: (r) => `${r.brand} ${r.model}` }, advanced: true, half: true },
   { name: 'petId', label: 'Mascota', type: 'relation', relation: { table: 'pets', label: (r) => r.name }, advanced: true, half: true },
   { name: 'maintenanceId', label: 'Mantenimiento del hogar', type: 'relation', relation: { table: 'maintenance', label: (r) => r.title }, advanced: true, half: true },
+  { name: 'projectId', label: 'Proyecto', type: 'relation', relation: { table: 'projects', label: (r) => r.name }, advanced: true, half: true },
+  { name: 'homeId', label: 'Vivienda', type: 'relation', relation: { table: 'homes', label: (r) => r.name }, advanced: true, half: true },
 ];
 
 const accountField: FieldDef = { name: 'accountId', label: 'Cuenta', type: 'account', required: true };

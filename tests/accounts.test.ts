@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
 import { db, VitaDB } from '@/database/db';
 import { SCHEMA_V1 } from '@/database/schema';
+import { DB_VERSION } from '@/database/migrations';
 import { createRecord, removeRecords, restoreSnapshot } from '@/database/repositories/base';
 import {
   accountBalance, balancesByAccount, contributionsByPerson, deleteAccount, ensureFinanceIntegrity, saveAccount, saveContribution, saveSettlement, saveTransfer, totalBalance,
@@ -40,7 +41,7 @@ describe('migración a cuentas (v1 → v2)', () => {
 
     const migrated = new VitaDB(name);
     await migrated.open();
-    expect(migrated.verno).toBe(2);
+    expect(migrated.verno).toBe(DB_VERSION);
     const accounts = await migrated.accounts.toArray();
     expect(accounts).toHaveLength(1);
     expect(accounts[0].isDefault).toBe(1);

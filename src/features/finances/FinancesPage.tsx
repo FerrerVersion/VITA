@@ -21,6 +21,8 @@ import { Analysis } from './Analysis';
 import { personalScope, useFinanceData, type FinanceData } from './data';
 import { newMovementItems } from './actions';
 import { MiniMovements } from './MiniMovements';
+import { FinanceHub } from '@/features/finance2/FinanceHub';
+import { ScopeFilter, applyScope, type Scope } from '@/features/finance2/ScopeFilter';
 import { totalBalance } from '@/services/accounts';
 import { summarize, summarizeAccounts } from '@/services/finance';
 import { MODULE_BY_KEY } from '@/constants/modules';
@@ -116,11 +118,13 @@ function MonthNav({ month, setMonth }: { month: Date; setMonth: (fn: (d: Date) =
 function Summary({ data, month, setMonth, onTab }: { data: FinanceData; month: Date; setMonth: (fn: (d: Date) => Date) => void; onTab: (t: Tab) => void }) {
   const nav = useNavigate();
   const currency = usePrefs((s) => s.currency);
-  const scope = personalScope(data);
+  const [filter, setFilter] = useState<Scope>({ kind: 'all' });
+  const scope = filter.kind === 'all' ? personalScope(data) : applyScope(data, filter);
+  const sum = filter.kind === 'all' ? summarize : summarizeAccounts;
   const key = format(month, 'yyyy-MM');
   const prevKey = format(subMonths(month, 1), 'yyyy-MM');
-  const s = summarize(scope.filter((t) => t.date.startsWith(key)));
-  const p = summarize(scope.filter((t) => t.date.startsWith(prevKey)));
+  const s = sum(scope.filter((t) => t.date.startsWith(key)));
+  const p = sum(scope.filter((t) => t.date.startsWith(prevKey)));
   const active = data.accounts.filter((a) => !a.archived);
   const { total, excludedOtherCurrency } = totalBalance(active, data.balances, currency);
   const included = active.filter((a) => a.includeInTotal && a.currency === currency).length;
@@ -151,7 +155,10 @@ function Summary({ data, month, setMonth, onTab }: { data: FinanceData; month: D
         </div>
       </section>
 
-      <MonthNav month={month} setMonth={setMonth} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MonthNav month={month} setMonth={setMonth} />
+        <ScopeFilter data={data} value={filter} onChange={setFilter} />
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Ingresos" icon={ArrowDownLeft} color="var(--success)" value={formatMoney(s.income)} hint={delta(s.income, p.income) ?? undefined} />
@@ -161,6 +168,8 @@ function Summary({ data, month, setMonth, onTab }: { data: FinanceData; month: D
         <Stat label="Debes" icon={HandCoins} color="var(--danger)" value={formatMoney(data.position.iOwe)} hint="Deudas pendientes" />
         <Stat label="Te deben" icon={HandCoins} color="var(--success)" value={formatMoney(data.position.owedToMe)} hint="Pendiente de recibir" />
       </div>
+
+      <FinanceHub />
 
       <div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
         <section className="min-w-0">

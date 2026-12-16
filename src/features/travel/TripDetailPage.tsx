@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BedDouble, Camera, CheckSquare2, ClipboardList, Luggage, MapPin, Pencil, PiggyBank, Plane, Plus, Route, Trash2, Ticket, Clock } from 'lucide-react';
+import { Compass, FileText, Copy, BedDouble, Camera, CheckSquare2, ClipboardList, Luggage, MapPin, Pencil, PiggyBank, Plane, Plus, Route, Trash2, Ticket, Clock } from 'lucide-react';
 import { db } from '@/database/db';
 import { Page } from '@/components/layout/Page';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -29,6 +29,18 @@ import { countdownLabel, daysUntil, formatDate, formatTime, capitalize, fmt } fr
 import { formatMoney } from '@/utils/money';
 import { updateRecord } from '@/database/repositories/base';
 import type { TripItem } from '@/types/entities';
+import { prompt } from '@/components/ui/Prompt';
+import { toast } from '@/components/ui/Toast';
+import { Menu } from '@/components/ui/Menu';
+import { applyTripTemplate, saveTripTemplate, tripBudget } from '@/services/life/travel';
+
+function TemplateMenu({ tripId, onSave }: { tripId: string; onSave: () => void }) {
+  const templates = useLiveQuery(() => db.templates.where('kind').equals('trip').toArray(), []) ?? [];
+  return (
+    <Menu label="Plantillas" trigger={(open) => <Button size="sm" variant="ghost" icon={Copy} onClick={open}>Plantillas</Button>}
+      items={[{ label: 'Guardar como plantilla', onSelect: onSave }, ...(templates.length ? ['divider' as const, ...templates.map((t) => ({ label: `Aplicar «${t.name}»`, onSelect: async () => { const n = await applyTripTemplate(t.id, tripId); toast.success(n ? `${n} elementos añadidos` : 'No había elementos nuevos'); } }))] : [])]} />
+  );
+}
 
 type Tab = 'summary' | 'itinerary' | 'logistics' | 'packing' | 'todo' | 'money' | 'memories';
 const TABS: { value: Tab; label: string }[] = [
@@ -97,6 +109,8 @@ export default function TripDetailPage() {
           {d !== null && d >= 0 && trip.status !== 'finished' && trip.status !== 'cancelled' && <Badge variant="solid" color="#2C3A33">{countdownLabel(d)}</Badge>}
         </>}
         actions={<>
+          <IconButton icon={Compass} label="Modo viaje" size="sm" onClick={() => nav('/viajes/modo')} />
+          <IconButton icon={FileText} label="Resumen final" size="sm" onClick={() => nav(`/viajes/${trip.id}/resumen`)} />
           <IconButton icon={Pencil} label="Editar" size="sm" onClick={() => openForm(tripDef, trip)} />
           <IconButton icon={Trash2} label="Eliminar" size="sm" onClick={() => deleteWithUndo('trips', [trip.id], { onDone: () => nav('/viajes') })} />
         </>}
@@ -217,7 +231,10 @@ export default function TripDetailPage() {
           <section className="card p-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="flex items-center gap-2 font-bold"><Luggage size={17} className="text-muted" /> Equipaje</h3>
-              <Button size="sm" variant="soft" icon={Plus} onClick={() => openForm(tripItemDefs.packing, { tripId: trip.id })}>Elemento</Button>
+              <div className="flex gap-1.5">
+                <TemplateMenu tripId={trip.id} onSave={async () => { const v = await prompt({ title: 'Guardar como plantilla', description: 'Se guardan el equipaje y las tareas previas (sin fechas ni gastos).', fields: [{ name: 'name', label: 'Nombre', type: 'text', required: true }], initial: { name: trip.name } }); if (v) { await saveTripTemplate(trip, v.name as string); toast.success('Plantilla guardada'); } }} />
+                <Button size="sm" variant="soft" icon={Plus} onClick={() => openForm(tripItemDefs.packing, { tripId: trip.id })}>Elemento</Button>
+              </div>
             </div>
             <ProgressBar value={by.packing.length ? (packed / by.packing.length) * 100 : 0} color="#5F95B5" />
             <p className="mt-1 text-xs text-muted">{packed} de {by.packing.length} preparados</p>
@@ -249,6 +266,16 @@ export default function TripDetailPage() {
             <Stat label="Presupuesto" value={trip.budget ? formatMoney(trip.budget) : '—'} />
             <Stat label="Reservas previstas" value={formatMoney(items.reduce((a, i) => a + (i.price ?? 0), 0))} hint="Suma de precios del itinerario" />
           </div>
+          {(() => {
+            const tb = tripBudget(trip, expenses);
+            return (
+              <section className="card p-4">
+                <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm"><span>Presupuesto diario: <b className="tabular">{tb.dailyBudget ? formatMoney(tb.dailyBudget) : '—'}</b></span><span>Media real: <b className="tabular">{formatMoney(tb.avgPerDay)}</b> / día</span></div>
+                {tb.byCategory.map((c) => <div key={c.category} className="mb-1.5"><div className="flex justify-between text-sm"><span>{c.category}</span><span className="tabular">{formatMoney(c.amount)}{c.budget ? ` / ${formatMoney(c.budget)}` : ''}</span></div>{c.budget ? <ProgressBar value={(c.amount / c.budget) * 100} height={5} color={c.amount > c.budget ? '#D65C5C' : '#5F95B5'} /> : null}</div>)}
+                {expenses.some((e) => e.originalCurrency) && <p className="mt-2 text-xs text-muted">Gastos en otra moneda: {expenses.filter((e) => e.originalCurrency).map((e) => `${e.title} ${formatMoney(e.originalAmount, e.originalCurrency)} → ${formatMoney(e.amount)}`).join(' · ')}</p>}
+              </section>
+            );
+          })()}
           <LinkedExpenses field="tripId" id={trip.id} defaults={{ category: 'Viajes' }} title="Gastos del viaje" />
         </div>
       )}

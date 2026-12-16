@@ -3,9 +3,12 @@ import { db } from '@/database/db';
 import { occurrencesBetween } from './recurrence';
 import { nextAnnual, yearsAt } from '@/utils/dates';
 import { optionLabel, VEHICLE_RECORD_KINDS, PET_LOG_KINDS } from '@/constants/options';
+import { forecastEvents } from './finance2/forecast';
+import { formatMoney } from '@/utils/money';
 
 export type CalendarItemType =
-  | 'event' | 'task' | 'birthday' | 'anniversary' | 'date' | 'plan' | 'trip' | 'vehicle' | 'pet' | 'maintenance' | 'document' | 'goal';
+  | 'event' | 'task' | 'birthday' | 'anniversary' | 'date' | 'plan' | 'trip' | 'vehicle' | 'pet' | 'maintenance' | 'document' | 'goal'
+  | 'payment' | 'project' | 'workout' | 'tripActivity';
 
 export interface CalendarItem {
   key: string;
@@ -37,6 +40,10 @@ export const CALENDAR_TYPES: { type: CalendarItemType; label: string; color: str
   { type: 'maintenance', label: 'Mantenimiento', color: '#7D8A99' },
   { type: 'document', label: 'Documentos', color: '#8C8C7A' },
   { type: 'goal', label: 'Objetivos', color: '#D08A5C' },
+  { type: 'payment', label: 'Pagos y cobros', color: '#C9A15A' },
+  { type: 'project', label: 'Proyectos', color: '#5F7FB5' },
+  { type: 'workout', label: 'Entrenamientos', color: '#D0834F' },
+  { type: 'tripActivity', label: 'Actividades de viaje', color: '#4F86B0' },
 ];
 export const TYPE_COLOR = Object.fromEntries(CALENDAR_TYPES.map((t) => [t.type, t.color])) as Record<CalendarItemType, string>;
 
@@ -157,6 +164,30 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
     if (g.status !== 'active' && g.status !== 'paused') continue;
     items.push({ key: `goal:${g.id}`, sourceId: g.id, type: 'goal', title: `Objetivo: ${g.title}`, date: g.deadline!, allDay: true, color: TYPE_COLOR.goal, link: `/objetivos/${g.id}` });
   }
+  // VITA 2.0: pagos previstos, proyectos, entrenamientos y actividades de viaje.
+  const [payments, phases, projects, sessions, tripItems] = await Promise.all([
+    forecastEvents(from, to).catch(() => []),
+    db.projectPhases.toArray(),
+    db.projects.toArray(),
+    db.workoutSessions.where('date').between(from, to, true, true).toArray(),
+    db.tripItems.where('date').between(from, to, true, true).filter((i) => i.kind === 'activity' || i.kind === 'transport' || i.kind === 'lodging').toArray(),
+  ]);
+  for (const e of payments) {
+    if (e.source === 'budget') continue;
+    items.push({ key: `pay:${e.key}`, sourceId: e.key, type: 'payment', title: e.title, date: e.date, allDay: true, color: TYPE_COLOR.payment, link: e.link ?? '/economia/calendario', subtitle: `${formatMoney(e.amount, undefined, { sign: true })} · previsto` });
+  }
+  const projName = new Map(projects.map((p) => [p.id, p]));
+  for (const ph of phases) {
+    const pr = projName.get(ph.projectId);
+    if (!pr || pr.status === 'archived' || pr.status === 'cancelled') continue;
+    if (ph.dueDate && between(ph.dueDate, from, to)) items.push({ key: `phase:${ph.id}`, sourceId: ph.id, type: 'project', title: `${ph.kind === 'milestone' ? 'Hito' : 'Fase'}: ${ph.title}`, date: ph.dueDate, allDay: true, color: pr.color ?? TYPE_COLOR.project, link: `/proyectos/${pr.id}`, subtitle: pr.name, done: !!ph.done });
+  }
+  for (const pr of projects) {
+    if (pr.deadline && between(pr.deadline, from, to) && pr.status !== 'archived' && pr.status !== 'cancelled') items.push({ key: `proj:${pr.id}`, sourceId: pr.id, type: 'project', title: `Fecha límite: ${pr.name}`, date: pr.deadline, allDay: true, color: pr.color ?? TYPE_COLOR.project, link: `/proyectos/${pr.id}`, done: pr.status === 'completed' });
+  }
+  for (const s of sessions) items.push({ key: `wo:${s.id}`, sourceId: s.id, type: 'workout', title: s.name, date: s.date, time: s.startedAt.slice(11, 16), allDay: false, color: TYPE_COLOR.workout, link: `/entrenamiento/sesion/${s.id}`, done: s.status === 'finished' });
+  const tripName = new Map(trips.map((t) => [t.id, t.name]));
+  for (const i of tripItems) items.push({ key: `ti:${i.id}`, sourceId: i.id, type: 'tripActivity', title: i.title, date: i.date!, time: i.time, allDay: !i.time, color: TYPE_COLOR.tripActivity, link: `/viajes/${i.tripId}`, subtitle: tripName.get(i.tripId), done: !!i.done, location: i.location });
   return items.sort((a, b) => (a.date + (a.time ?? '00:00')).localeCompare(b.date + (b.time ?? '00:00')));
 }
 

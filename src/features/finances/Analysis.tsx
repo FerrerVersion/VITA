@@ -10,6 +10,7 @@ import { capitalize, fmt } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
 import { cn } from '@/utils/cn';
 import type { Account, Transaction } from '@/types/entities';
+import { AdvancedAnalysis } from '@/features/finance2/AdvancedAnalysis';
 
 type Scope = 'all' | 'personal' | 'shared' | 'pick';
 const PALETTE = ['#4F7063', '#8298C5', '#E09BA8', '#D08A5C', '#9A86C5', '#5F95B5', '#C9A15A', '#6E9E7A'];
@@ -125,6 +126,7 @@ export function Analysis({ data, fixedAccounts }: { data: FinanceData; fixedAcco
             <DonutChart money data={contribData} />
           </ChartCard>
         )}
+        {!fixedAccounts && <AdvancedAnalysis data={data} txs={txs} summ={summ} full={full} />}
         <div className="card p-4 lg:col-span-2">
           <h3 className="mb-2 text-sm font-bold">Historial de balances</h3>
           <div className="overflow-x-auto">

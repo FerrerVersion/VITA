@@ -1,9 +1,11 @@
+import { fireTrigger } from '@/services/automations/engine';
 import type { Table } from 'dexie';
 import { db } from '../db';
 import { uuid, nowISO } from '@/utils/id';
 import { CASCADE_DELETE, CASCADE_UNLINK, DOCUMENT_RELATED } from './relations';
 import { MODULE_BY_TABLE } from '@/constants/modules';
 import type { Activity } from '@/types/entities';
+import { recordLink } from '@/services/system/links';
 
 type AnyRecord = { id: string; [k: string]: unknown };
 
@@ -18,6 +20,7 @@ export function recordTitle(rec: Record<string, unknown> | undefined): string {
 }
 
 export async function logActivity(tableName: string, action: Activity['action'], rec: Record<string, unknown>) {
+  emitTriggers(tableName, action, rec);
   const meta = MODULE_BY_TABLE[tableName];
   if (!meta) return;
   const title = recordTitle(rec);
@@ -27,13 +30,15 @@ export async function logActivity(tableName: string, action: Activity['action'],
     module: meta.key,
     action,
     title,
-    link: meta.path,
+    table: tableName,
+    recordId: typeof rec.id === 'string' ? rec.id : undefined,
+    link: (action !== 'deleted' && typeof rec.id === 'string' ? recordLink(tableName, rec.id, rec) : undefined) ?? meta.path,
     createdAt: nowISO(),
   });
-  // Mantiene el registro de actividad acotado (no son datos personales, solo un historial).
+  // Historial acotado para no crecer sin límite.
   const count = await db.activity.count();
-  if (count > 300) {
-    const old = await db.activity.orderBy('createdAt').limit(count - 300).primaryKeys();
+  if (count > 2000) {
+    const old = await db.activity.orderBy('createdAt').limit(count - 2000).primaryKeys();
     await db.activity.bulkDelete(old);
   }
 }
@@ -151,4 +156,14 @@ export async function restoreSnapshot(snapshot: Snapshot) {
   await db.transaction('rw', db.tables, async () => {
     for (const [t, rows] of Object.entries(snapshot)) await table(t).bulkPut(rows);
   });
+}
+
+/** Traduce la actividad en activadores de automatizaciones. */
+function emitTriggers(tableName: string, action: Activity['action'], rec: Record<string, unknown>) {
+  if (action === 'created') {
+    fireTrigger('record.created', { table: tableName, record: rec });
+    if (tableName === 'transactions' && rec.type === 'income') fireTrigger('income.created', { table: tableName, record: rec });
+    if (tableName === 'transactions' && rec.type === 'expense') fireTrigger('expense.created', { table: tableName, record: rec });
+  } else if (action === 'updated') fireTrigger('record.updated', { table: tableName, record: rec });
+  else if (action === 'completed' && tableName === 'tasks') fireTrigger('task.completed', { table: tableName, record: rec });
 }

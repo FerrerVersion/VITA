@@ -57,7 +57,7 @@ import { cn } from '@/utils/cn';
 
 // ——— Piezas comunes ———
 
-function Panel({ children, className }: { children: ReactNode; className?: string }) {
+export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <motion.section variants={staggerItem} className={cn('card min-w-0 p-4 sm:p-5', className)}>
       {children}
@@ -66,7 +66,7 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
 }
 
 /** Cabecera de sección con el icono y el color de su módulo. */
-function Title({ k, title, count, action, to }: { k: string; title?: string; count?: number; action?: ReactNode; to?: string }) {
+export function Title({ k, title, count, action, to }: { k: string; title?: string; count?: number; action?: ReactNode; to?: string }) {
   const s = HOME_SECTION_BY_KEY[k];
   return (
     <SectionTitle
@@ -78,12 +78,12 @@ function Title({ k, title, count, action, to }: { k: string; title?: string; cou
   );
 }
 
-function Empty({ k, title, description, action }: { k: string; title: string; description?: string; action?: ReactNode }) {
+export function Empty({ k, title, description, action }: { k: string; title: string; description?: string; action?: ReactNode }) {
   const s = HOME_SECTION_BY_KEY[k];
   return <EmptyState compact icon={s.icon} color={s.color} title={title} description={description} action={action} />;
 }
 
-function RowLink({ to, children, aside }: { to: string; children: ReactNode; aside?: ReactNode }) {
+export function RowLink({ to, children, aside }: { to: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <li>
       <Link to={to} className="flex min-w-0 items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
@@ -94,14 +94,14 @@ function RowLink({ to, children, aside }: { to: string; children: ReactNode; asi
   );
 }
 
-function Primary({ children }: { children: ReactNode }) {
+export function Primary({ children }: { children: ReactNode }) {
   return <span className="block truncate text-sm font-semibold">{children}</span>;
 }
-function Secondary({ children }: { children: ReactNode }) {
+export function Secondary({ children }: { children: ReactNode }) {
   return <span className="block truncate text-xs text-muted">{children}</span>;
 }
 
-function Chip({ children, tone }: { children: ReactNode; tone?: 'danger' | 'warning' | 'accent' }) {
+export function Chip({ children, tone }: { children: ReactNode; tone?: 'danger' | 'warning' | 'accent' }) {
   return (
     <span
       className={cn(
@@ -114,11 +114,11 @@ function Chip({ children, tone }: { children: ReactNode; tone?: 'danger' | 'warn
   );
 }
 
-function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <Button size="sm" variant="soft" icon={Plus} onClick={onClick}>{label}</Button>;
 }
 
-const Loading = () => <div className="h-16 animate-pulse rounded-xl bg-surface-2" />;
+export const Loading = () => <div className="h-16 animate-pulse rounded-xl bg-surface-2" />;
 
 // ——— Secciones ———
 

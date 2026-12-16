@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import type { Option } from '@/constants/options';
 
 export type FieldType =
   | 'text' | 'textarea' | 'number' | 'money' | 'date' | 'time' | 'select' | 'chips' | 'category' | 'contact' | 'contacts'
   | 'photos' | 'color' | 'emoji' | 'url' | 'tags' | 'rating' | 'boolean' | 'priority' | 'recurrence' | 'checklist'
-  | 'relation' | 'file' | 'ingredients' | 'steps' | 'reminder' | 'account';
+  | 'relation' | 'file' | 'ingredients' | 'steps' | 'reminder' | 'account' | 'weekdays' | 'multiselect' | 'custom';
 
 export interface RelationConfig {
   table: string;
@@ -30,6 +31,8 @@ export interface FieldDef {
   hint?: string;
   half?: boolean;
   showIf?: (values: Record<string, unknown>) => boolean;
+  /** Editor propio para campos 'custom'. */
+  render?: (value: unknown, onChange: (v: unknown) => void, values: Record<string, unknown>) => ReactNode;
 }
 
 export interface EntityDef {

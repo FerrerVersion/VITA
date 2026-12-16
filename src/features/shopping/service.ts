@@ -1,3 +1,4 @@
+import { fireTrigger } from '@/services/automations/engine';
 import { db } from '@/database/db';
 import { createRecord, updateRecord } from '@/database/repositories/base';
 import { normalize } from '@/utils/text';
@@ -80,6 +81,15 @@ export async function addToList(listId: string, item: Partial<ShoppingItem> & { 
 
 export async function setBought(item: ShoppingItem, bought: boolean) {
   await updateRecord('shoppingItems', item.id, { bought: bought ? 1 : 0, boughtAt: bought ? nowISO() : undefined });
+  if (bought) {
+    // Lista completada: todos sus productos comprados → activador «Compra terminada».
+    const items = await db.shoppingItems.where('listId').equals(item.listId).toArray();
+    if (items.length && items.every((i) => i.bought)) {
+      const list = await db.shoppingLists.get(item.listId);
+      const amount = items.reduce((a, i) => a + (i.realPrice ?? i.estimatedPrice ?? 0) * (i.realPrice ? 1 : (i.quantity ?? 1)), 0);
+      fireTrigger('shopping.completed', { table: 'shoppingLists', record: { ...(list ?? {}), id: `${item.listId}:${items.map((i) => i.boughtAt ?? '').sort().at(-1) ?? ''}`, title: list?.name ?? 'Lista de la compra', amount: amount || undefined } });
+    }
+  }
 }
 
 /** Lista activa por defecto (la más reciente) o crea una nueva. */

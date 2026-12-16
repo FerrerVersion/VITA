@@ -203,3 +203,11 @@ html.modal-open [data-fab] {
 @media (prefers-reduced-motion: reduce) {
   html.theme-transition * { transition: none !important; }
 }
+
+/* Impresión (informes, resumen de viaje): solo el contenido, sin navegación ni botones flotantes. */
+@media print {
+  [data-sidebar], nav, [data-fab], [data-mobile-nav], .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .card { box-shadow: none !important; break-inside: avoid; border: 1px solid #ddd; }
+  main { padding: 0 !important; }
+}

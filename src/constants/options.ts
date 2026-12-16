@@ -165,6 +165,18 @@ export const VEHICLE_RECORD_KINDS: Option[] = [
   { value: 'insurance', label: 'Seguro' },
   { value: 'tax', label: 'Impuestos' },
   { value: 'custom', label: 'Otro mantenimiento' },
+  { value: 'breakdown', label: 'Avería' },
+  { value: 'part', label: 'Pieza' },
+  { value: 'modification', label: 'Modificación' },
+  { value: 'parking', label: 'Aparcamiento / peajes' },
+];
+/** Tipos que se registran como mantenimiento general (sin averías, piezas ni modificaciones). */
+export const VEHICLE_MAINTENANCE_KINDS = VEHICLE_RECORD_KINDS.filter((k) => !['breakdown', 'part', 'modification'].includes(k.value));
+export const BREAKDOWN_STATUS: Option[] = [
+  { value: 'open', label: 'Detectada', color: '#D65C5C' },
+  { value: 'diagnosed', label: 'Diagnosticada', color: '#E5A94D' },
+  { value: 'repairing', label: 'En reparación', color: '#8298C5' },
+  { value: 'fixed', label: 'Reparada', color: '#36A269' },
 ];
 
 export const DOCUMENT_CATEGORIES = ['Facturas', 'Garantías', 'Contratos', 'Seguros', 'Vehículos', 'Viajes', 'Justificantes', 'Fotografías', 'Salud', 'Identidad', 'Otros'];

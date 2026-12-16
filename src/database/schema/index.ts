@@ -59,5 +59,48 @@ export const SCHEMA_V2: Record<string, string> = {
   transfers: 'id, kind, fromAccountId, toAccountId, settlementId, date',
 };
 
+/**
+ * Versión 3 (VITA 2.0): papelera, favoritos, etiquetas, plantillas, hábitos, rutinas, salud,
+ * entrenamiento, diario, proyectos, viviendas, suscripciones, préstamos, patrimonio,
+ * cierres mensuales y automatizaciones. No modifica datos existentes.
+ */
+export const SCHEMA_V3: Record<string, string> = {
+  tasks: 'id, status, dueDate, category, assigneeId, priority, seriesId, [seriesId+dueDate], archived, completedAt, updatedAt, projectId',
+  transactions:
+    'id, type, date, category, seriesId, [seriesId+date], tripId, planId, vehicleId, petId, maintenanceId, shared, updatedAt, accountId, [accountId+date], transferId, personId, subscriptionId, loanId, homeId, projectId',
+  activity: 'id, module, createdAt, table, recordId',
+  trash: 'id, table, module, recordId, deletedAt',
+  favorites: 'id, &[table+recordId], table, createdAt',
+  tags: 'id, &nameKey, name',
+  tagLinks: 'id, tagId, [table+recordId], &[tagId+table+recordId], table',
+  templates: 'id, kind, name, folder, updatedAt',
+  habits: 'id, status, category, order, goalId, healthLink, updatedAt',
+  habitLogs: 'id, habitId, date, &[habitId+date]',
+  routines: 'id, archived, isTemplate, updatedAt',
+  routineRuns: 'id, routineId, date, status, [routineId+date]',
+  healthLogs: 'id, kind, date, [kind+date], foodId',
+  foods: 'id, name',
+  exercises: 'id, name, muscle, type',
+  workoutTemplates: 'id, name, updatedAt',
+  workoutSessions: 'id, date, status, templateId',
+  journal: 'id, date, favorite, mood, tripId, planId, memoryId, updatedAt, *tags',
+  projects: 'id, status, deadline, favorite, goalId, homeId, updatedAt',
+  projectPhases: 'id, projectId, order, [projectId+order]',
+  homes: 'id, type, updatedAt',
+  homeRooms: 'id, homeId',
+  homeBills: 'id, homeId, kind, date, status, [homeId+date]',
+  homeItems: 'id, homeId, roomId, kind, warrantyUntil',
+  subscriptions: 'id, status, nextCharge, accountId, archived, category, updatedAt',
+  subscriptionEvents: 'id, subscriptionId, date, kind',
+  loans: 'id, status, kind, accountId, vehicleId, homeId, updatedAt',
+  loanPayments: 'id, loanId, date, kind',
+  wealthItems: 'id, side, kind, linkId, updatedAt',
+  wealthSnapshots: 'id, &date',
+  monthlyCloses: 'id, &month',
+  automations: 'id, enabled, trigger, updatedAt',
+  automationRuns: 'id, automationId, &key, createdAt',
+  proposals: 'id, status, kind, createdAt',
+};
+
 /** Tablas que contienen datos personales exportables (todas salvo ficheros, que se exportan aparte). */
-export const DATA_TABLES = [...new Set([...Object.keys(SCHEMA_V1), ...Object.keys(SCHEMA_V2)])].filter((t) => t !== 'files');
+export const DATA_TABLES = [...new Set([...Object.keys(SCHEMA_V1), ...Object.keys(SCHEMA_V2), ...Object.keys(SCHEMA_V3)])].filter((t) => t !== 'files');

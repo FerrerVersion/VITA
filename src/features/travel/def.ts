@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { CategoryBudgetsEditor, CurrenciesEditor } from './editors';
 import type { EntityDef, FieldDef } from '@/components/shared/types';
 import { PACKING_CATEGORIES, TRANSPORT_TYPES, TRIP_STATUS, toOptions } from '@/constants/options';
 
@@ -16,6 +18,9 @@ export const tripDef: EntityDef = {
     { name: 'endDate', label: 'Fecha de finalización', type: 'date', half: true },
     { name: 'status', label: 'Estado', type: 'select', options: TRIP_STATUS, required: true, half: true },
     { name: 'budget', label: 'Presupuesto', type: 'money', half: true },
+    { name: 'dailyBudget', label: 'Presupuesto diario', type: 'money', half: true, advanced: true, hint: 'Vacío = presupuesto ÷ días' },
+    { name: 'currencies', label: 'Monedas del viaje', type: 'custom', advanced: true, render: (v, set) => createElement(CurrenciesEditor, { value: v as { code: string; rate: number }[], onChange: set }) },
+    { name: 'categoryBudgets', label: 'Presupuesto por categoría', type: 'custom', advanced: true, render: (v, set) => createElement(CategoryBudgetsEditor, { value: v as Record<string, number>, onChange: set }) },
     { name: 'photoIds', label: 'Fotografías', type: 'photos' },
     { name: 'participantIds', label: 'Participantes', type: 'contacts', advanced: true },
     { name: 'description', label: 'Descripción', type: 'textarea', advanced: true },

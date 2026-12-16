@@ -1,10 +1,10 @@
 import type Dexie from 'dexie';
 import type { Transaction } from 'dexie';
-import { SCHEMA_V1, SCHEMA_V2 } from '../schema';
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from '../schema';
 import { uuid, nowISO } from '@/utils/id';
 
 /** Versión actual de la base de datos (incrementar al añadir una migración). */
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Moneda elegida en preferencias (localStorage), para la cuenta creada en la migración. */
 function preferredCurrency(): string {
@@ -66,4 +66,6 @@ export async function migrateToAccounts(tx: Transaction) {
 export function applyMigrations(db: Dexie) {
   db.version(1).stores(SCHEMA_V1);
   db.version(2).stores(SCHEMA_V2).upgrade(migrateToAccounts);
+  // v3: solo tablas e índices nuevos; los registros existentes no cambian.
+  db.version(3).stores(SCHEMA_V3);
 }

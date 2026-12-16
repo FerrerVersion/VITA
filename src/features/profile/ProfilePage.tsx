@@ -19,7 +19,7 @@ import { normalize } from '@/utils/text';
 import { MODULE_BY_KEY, MODULE_BY_TABLE } from '@/constants/modules';
 import { formatDate, relativeFromNow, daysUntil, nextAnnual, toISODate } from '@/utils/dates';
 
-const ACTION_LABEL = { created: 'Creado', updated: 'Editado', completed: 'Completado', deleted: 'Eliminado' } as const;
+const ACTION_LABEL = { created: 'Creado', updated: 'Editado', completed: 'Completado', deleted: 'Eliminado', restored: 'Restaurado', automation: 'Automatización' } as const;
 
 export default function ProfilePage() {
   const meta = MODULE_BY_KEY.profile;

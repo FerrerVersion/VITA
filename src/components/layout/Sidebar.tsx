@@ -18,6 +18,7 @@ export function Sidebar() {
   const openSearch = useSearchPalette((s) => s.set);
   return (
     <motion.aside
+      data-sidebar
       animate={{ width: collapsed ? 76 : 268 }}
       transition={{ type: 'spring', stiffness: 400, damping: 40 }}
       className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-elev/70 lg:flex"
@@ -51,7 +52,7 @@ export function Sidebar() {
               <NavLink
                 key={m.key}
                 to={m.path}
-                end={m.path === '/'}
+                end={m.path === '/' || m.key === 'finances' || m.key === 'travel'}
                 title={collapsed ? m.label : undefined}
                 className={({ isActive }) =>
                   cn('relative flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition-colors', collapsed && 'justify-center px-0', isActive ? 'text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink')

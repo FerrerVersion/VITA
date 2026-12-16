@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { DependsOnPicker, PhaseSelect } from '@/features/projects/pickers';
 import type { EntityDef } from '@/components/shared/types';
 import { TASK_CATEGORIES, TASK_STATUS } from '@/constants/options';
 
@@ -20,6 +22,9 @@ export const taskDef: EntityDef = {
     { name: 'reminder', label: 'Recordatorio', type: 'reminder', advanced: true, half: true },
     { name: 'recurrence', label: 'Repetición', type: 'recurrence', advanced: true },
     { name: 'photoIds', label: 'Fotografía', type: 'photos', max: 4, advanced: true },
+    { name: 'projectId', label: 'Proyecto', type: 'relation', relation: { table: 'projects', label: (r) => r.name, filter: (r) => r.status !== 'archived' }, advanced: true, half: true },
+    { name: 'phaseId', label: 'Fase del proyecto', type: 'custom', advanced: true, half: true, showIf: (v) => !!v.projectId, render: (v, set, values) => createElement(PhaseSelect, { projectId: values.projectId as string, value: v as string | undefined, onChange: set }) },
+    { name: 'dependsOn', label: 'Depende de', type: 'custom', advanced: true, showIf: (v) => !!v.projectId, render: (v, set, values) => createElement(DependsOnPicker, { projectId: values.projectId as string, taskId: values.id as string | undefined, value: v as string[] | undefined, onChange: set }) },
     { name: 'notes', label: 'Notas', type: 'textarea', advanced: true },
   ],
   beforeSave: (v, original) => ({

@@ -18,6 +18,7 @@ const fromModule = (key: string, label: string, description: string): HomeSectio
 
 /** Todas las secciones que pueden mostrarse en Inicio, en su orden predeterminado. */
 export const HOME_SECTIONS: HomeSectionMeta[] = [
+  fromModule('myDay', 'Mi día', 'Lo previsto para hoy y tu progreso'),
   fromModule('tasks', 'Tareas', 'Tareas de hoy y atrasadas'),
   fromModule('shopping', 'Lista de la compra', 'Productos pendientes de comprar'),
   fromModule('calendar', 'Calendario', 'Lo que tienes en los próximos 14 días'),
@@ -47,6 +48,16 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
   fromModule('pets', 'Mascotas', 'Tus mascotas de un vistazo'),
   fromModule('vehicles', 'Vehículos', 'Tus vehículos y su kilometraje'),
   fromModule('documents', 'Documentos', 'Documentos caducados o que caducan pronto'),
+  fromModule('habits', 'Hábitos', 'Hábitos de hoy y rachas'),
+  fromModule('routines', 'Rutinas', 'Rutinas programadas para hoy'),
+  fromModule('health', 'Salud', 'Agua, peso, sueño y ánimo de hoy'),
+  fromModule('training', 'Entrenamiento', 'Sesiones de la semana y la última'),
+  fromModule('subscriptions', 'Suscripciones', 'Gasto mensual y próximos cobros'),
+  fromModule('loans', 'Préstamos', 'Pendiente y próxima cuota'),
+  fromModule('wealth', 'Patrimonio', 'Activos, pasivos y patrimonio neto'),
+  fromModule('forecast', 'Previsión', 'Saldo previsto a 30 días'),
+  fromModule('projects', 'Proyectos', 'Progreso de tus proyectos en marcha'),
+  fromModule('journal', 'Diario', 'Últimas entradas y «tal día como hoy»'),
   fromModule('statistics', 'Estadísticas', 'Resumen rápido de tu semana y tu mes'),
   fromModule('notifications', 'Notificaciones', 'Avisos sin leer'),
   { key: 'activity', label: 'Actividad reciente', description: 'Lo último que has creado o completado', icon: Activity, color: '#7D877F' },
@@ -55,7 +66,7 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
 export const HOME_SECTION_BY_KEY = Object.fromEntries(HOME_SECTIONS.map((s) => [s.key, s])) as Record<string, HomeSectionMeta>;
 
 /** Secciones visibles en una instalación nueva (las del Inicio original). */
-export const DEFAULT_HOME_VISIBLE = ['tasks', 'calendar', 'shopping', 'economy', 'importantDates', 'plans', 'goals', 'activity'];
+export const DEFAULT_HOME_VISIBLE = ['myDay', 'tasks', 'calendar', 'habits', 'shopping', 'economy', 'importantDates', 'plans', 'goals', 'activity'];
 
 /** Accesos centrales de la barra inferior (Inicio y Más son fijos). */
 export const DEFAULT_NAV_CENTER = ['tasks', 'shopping', 'calendar'];

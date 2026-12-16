@@ -8,6 +8,9 @@ import { budgetRange, budgetSpent } from './finance';
 import { formatMoney } from '@/utils/money';
 import type { AppNotification, NotificationCategory } from '@/types/entities';
 import { VEHICLE_RECORD_KINDS, optionLabel } from '@/constants/options';
+import { chargesBetween, isCharging } from './finance2/subscriptions';
+import { upcomingInstallments } from './finance2/loans';
+import { isDue, isPeriodHabit, logDone } from './life/habits';
 
 type Candidate = Omit<AppNotification, 'id' | 'createdAt' | 'read'>;
 
@@ -116,6 +119,31 @@ export async function buildCandidates(now = new Date()): Promise<Candidate[]> {
       push({ key: `expiry:${i.id}:${i.expiryDate}`, category: 'inventory', title: i.expiryDate < today ? `Caducado: ${i.name}` : `Caduca pronto: ${i.name}`, body: countdownLabel(daysUntil(i.expiryDate)), link: `/inventario?open=${i.id}` });
   }
 
+  // VITA 2.0 — Suscripciones, cuotas y facturas (3 días antes) y facturas atrasadas
+  const soon3 = format(addDays(now, 3), 'yyyy-MM-dd');
+  const [subs, loans, loanPays, bills, homeItems, habits, habitLogs] = await Promise.all([
+    db.subscriptions.toArray(), db.loans.where('status').equals('active').toArray(), db.loanPayments.toArray(), db.homeBills.where('status').equals('pending').toArray(),
+    db.homeItems.where('warrantyUntil').between(today, format(addDays(now, 30), 'yyyy-MM-dd'), true, true).toArray(),
+    db.habits.where('status').equals('active').toArray(), db.habitLogs.where('date').equals(today).toArray(),
+  ]);
+  for (const s of subs.filter(isCharging)) {
+    const d = chargesBetween(s, today, soon3)[0];
+    if (d) push({ key: `sub:${s.id}:${d}`, category: 'finance', title: `Cobro de ${s.name}`, body: `${countdownLabel(daysUntil(d))} · ${formatMoney(s.amount, s.currency)}`, link: '/economia/suscripciones' });
+  }
+  for (const l of loans) {
+    const next = upcomingInstallments(l, loanPays.filter((p) => p.loanId === l.id), soon3)[0];
+    if (next && next.date >= today) push({ key: `loan:${l.id}:${next.date}`, category: 'finance', title: `Cuota de ${l.name}`, body: `${countdownLabel(daysUntil(next.date))} · ${formatMoney(next.amount)}`, link: `/economia/prestamos/${l.id}` });
+  }
+  for (const b of bills) {
+    if (b.date <= soon3) push({ key: `bill:${b.id}:${b.date}`, category: 'finance', title: b.date < today ? 'Factura atrasada' : 'Factura próxima', body: `${formatMoney(b.amount)} · ${countdownLabel(daysUntil(b.date))}`, link: `/viviendas/${b.homeId}?tab=bills` });
+  }
+  for (const i of homeItems) push({ key: `warranty:${i.id}:${i.warrantyUntil}`, category: 'homes', title: `Garantía a punto de vencer: ${i.name}`, body: countdownLabel(daysUntil(i.warrantyUntil!)), link: `/viviendas/${i.homeId}?tab=items` });
+  // Hábitos pendientes por la tarde (una vez al día)
+  if (now.getHours() >= 19) {
+    const pending = habits.filter((h) => !isPeriodHabit(h) && isDue(h, today) && !logDone(h, habitLogs.find((l) => l.habitId === h.id)));
+    if (pending.length) push({ key: `habits:${today}`, category: 'habits', title: `${pending.length} ${pending.length === 1 ? 'hábito pendiente' : 'hábitos pendientes'} hoy`, body: pending.slice(0, 3).map((h) => h.name).join(', '), link: '/habitos' });
+  }
+
   // Resúmenes
   if (now.getHours() >= prefs.dailySummaryHour) {
     const todayTasks = tasks.filter((t) => t.dueDate === today).length;
@@ -139,6 +167,10 @@ export async function evaluateNotifications(): Promise<AppNotification[]> {
   running = true;
   try {
     const prefs = usePrefs.getState().notif;
+    // Las pospuestas vuelven como no leídas al llegar su hora.
+    const nowIso = nowISO();
+    const woke = await db.notifications.filter((n) => !!n.snoozedUntil && n.snoozedUntil <= nowIso && !n.dismissed).toArray();
+    for (const n of woke) await db.notifications.update(n.id, { read: 0, snoozedUntil: undefined, createdAt: nowIso });
     const candidates = (await buildCandidates()).filter((c) => prefs.enabled[c.category as NotificationCategory] !== false);
     const keys = candidates.map((c) => c.key);
     const existing = new Set((await db.notifications.where('key').anyOf(keys).toArray()).map((n) => n.key));

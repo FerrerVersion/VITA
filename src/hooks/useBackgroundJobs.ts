@@ -2,6 +2,14 @@ import { useEffect } from 'react';
 import { evaluateNotifications } from '@/services/notifications';
 import { materializeRecurringTransactions } from '@/services/recurring';
 import { usePrefs } from './usePrefs';
+import { autoPurgeTrash } from '@/services/system/trash';
+
+/** El motor de automatizaciones se carga aparte (no engorda el arranque). */
+const automations = () =>
+  import('@/services/automations/run').then((m) => {
+    m.startAutomationEngine();
+    return m;
+  });
 
 /**
  * Tareas locales periódicas: genera movimientos recurrentes y evalúa recordatorios
@@ -15,6 +23,8 @@ export function useBackgroundJobs(enabled: boolean) {
       try {
         await materializeRecurringTransactions();
         await evaluateNotifications();
+        await autoPurgeTrash();
+        await (await automations()).runScheduledAutomations();
       } catch (e) {
         console.warn('VITA: no se pudieron evaluar los recordatorios', e);
       }

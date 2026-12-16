@@ -103,14 +103,22 @@ export async function collectFileReferences(): Promise<Map<string, string>> {
   const add = (id: unknown, table: string) => {
     if (typeof id === 'string' && id) refs.set(id, table);
   };
+  const scan = (rec: Record<string, unknown>, table: string) => {
+    for (const key of ['photoIds', 'receiptIds']) {
+      const v = rec[key];
+      if (Array.isArray(v)) v.forEach((x) => add(x, table));
+    }
+    for (const key of ['photoId', 'fileId', 'coverId', 'invoiceFileId', 'manualFileId']) add(rec[key], table);
+  };
   for (const t of db.tables) {
     if (t.name === 'files' || t.name === 'notifications' || t.name === 'activity') continue;
     await t.each((rec: Record<string, unknown>) => {
-      for (const key of ['photoIds', 'receiptIds']) {
-        const v = rec[key];
-        if (Array.isArray(v)) v.forEach((x) => add(x, t.name));
+      // La papelera guarda instantáneas: sus archivos no son huérfanos mientras se puedan restaurar.
+      if (t.name === 'trash') {
+        for (const rows of Object.values((rec.snapshot ?? {}) as Record<string, Record<string, unknown>[]>)) rows.forEach((r) => scan(r, 'trash'));
+        return;
       }
-      for (const key of ['photoId', 'fileId', 'coverId']) add(rec[key], t.name);
+      scan(rec, t.name);
     });
   }
   return refs;

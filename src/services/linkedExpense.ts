@@ -3,7 +3,7 @@ import { createRecord, updateRecord } from '@/database/repositories/base';
 import { ME } from './finance';
 import { getDefaultAccountId } from './accounts';
 
-type OwnerField = 'vehicleId' | 'petId' | 'maintenanceId' | 'tripId' | 'planId';
+type OwnerField = 'vehicleId' | 'petId' | 'maintenanceId' | 'tripId' | 'planId' | 'homeId' | 'projectId';
 
 /**
  * Mantiene un único gasto vinculado a un registro (repostaje, veterinario…).

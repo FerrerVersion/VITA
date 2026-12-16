@@ -10,7 +10,10 @@ import { useProfile } from '@/hooks/useData';
 import { useUiLayout } from '@/services/uiLayout';
 import { MODULE_BY_KEY } from '@/constants/modules';
 import { capitalize, fmt, greeting, todayISO } from '@/utils/dates';
-import { HOME_WIDGETS } from './sections';
+import { HOME_WIDGETS as BASE_WIDGETS } from './sections';
+import { HOME_WIDGETS_V2 } from './sections2';
+
+const HOME_WIDGETS = { ...BASE_WIDGETS, ...HOME_WIDGETS_V2 };
 
 export default function DashboardPage() {
   const profile = useProfile();
@@ -23,7 +26,7 @@ export default function DashboardPage() {
     [today],
   );
   const name = profile?.name;
-  const shortcuts = ['tasks', 'shopping', 'calendar', 'notes', 'finances', 'recipes', 'travel', 'memories'].map((k) => MODULE_BY_KEY[k]);
+  const shortcuts = ['myDay', 'tasks', 'shopping', 'calendar', 'habits', 'finances', 'notes', 'health', 'travel'].map((k) => MODULE_BY_KEY[k]);
   const doneToday = tasks?.filter((t) => t.status === 'completed').length ?? 0;
   const visible = layout?.home.visible.filter((k) => HOME_WIDGETS[k]);
 

@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpDown, CheckCheck, Copy, Heart, LayoutGrid, List, Pencil, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ArrowUpDown, Bookmark, CheckCheck, Copy, Heart, LayoutGrid, List, Pencil, Plus, Star, Tag as TagIcon, Trash2, X, type LucideIcon } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/database/db';
+import { useFavoriteKeys } from '@/services/system/favorites';
+import { useTags } from '@/services/system/tags';
+import { setV2, useV2 } from '@/services/system/settings2';
+import { openTagAssign } from './Tagging';
+import { toast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Chip, Segmented, Select } from '@/components/ui/Field';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -14,7 +21,9 @@ import { cn } from '@/utils/cn';
 import type { Option } from '@/constants/options';
 import type { EntityDef } from './types';
 import { openForm } from './formStore';
-import { deleteWithUndo, duplicate, toggleFavorite } from './actions';
+import { deleteWithUndo, duplicate, toggleAnyFavorite, toggleFavorite } from './actions';
+/** Lista vacía estable (evita recalcular memos en cada render). */
+const NONE: never[] = [];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Item = Record<string, any> & { id: string };
@@ -75,6 +84,30 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
   const view = (viewKey && views[viewKey]) || defaultView;
   const [limit, setLimit] = useState(pageSize);
   const [params, setParams] = useSearchParams();
+  const v2 = useV2();
+  const favKeys = useFavoriteKeys();
+  const allTags = useTags();
+  const tagLinks = useLiveQuery(() => db.tagLinks.where('table').equals(def.table).toArray(), [def.table]) ?? NONE;
+  const [tagFilter, setTagFilter] = useState('');
+  const savedFilters = viewKey ? (v2.savedFilters?.[viewKey] ?? []) : [];
+  const saveCurrentFilter = async () => {
+    if (!viewKey) return;
+    const name = window.prompt('Nombre del filtro', 'Mi filtro');
+    if (!name?.trim()) return;
+    const list = [...savedFilters.filter((f) => f.name !== name.trim()), { name: name.trim(), value: { query, active, sort, tagFilter } }];
+    await setV2({ savedFilters: { ...(v2.savedFilters ?? {}), [viewKey]: list } });
+    toast.success('Filtro guardado');
+  };
+  const applySaved = (v: Record<string, unknown>) => {
+    setQuery(String(v.query ?? ''));
+    setActive((v.active as Record<string, string>) ?? {});
+    if (v.sort) setSort(String(v.sort));
+    setTagFilter(String(v.tagFilter ?? ''));
+  };
+  const removeSaved = async (name: string) => {
+    if (!viewKey) return;
+    await setV2({ savedFilters: { ...(v2.savedFilters ?? {}), [viewKey]: savedFilters.filter((f) => f.name !== name) } });
+  };
 
   const open = (item: T) => (selecting ? toggleSel(item.id) : onOpen ? onOpen(item) : openForm(def, item));
 
@@ -100,16 +133,24 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
         return Array.isArray(got) ? got.includes(v) : got === v;
       });
     }
+    if (tagFilter) {
+      const ids = new Set(tagLinks.filter((l) => l.tagId === tagFilter).map((l) => l.recordId));
+      list = list.filter((i) => ids.has(i.id));
+    }
     const s = sorts.find((x) => x.key === sort);
     if (s) list = [...list].sort(s.fn);
     return list;
-  }, [items, query, active, sort, filters, sorts, search]);
+  }, [items, query, active, sort, filters, sorts, search, tagFilter, tagLinks]);
+  const usedTags = allTags.filter((t) => tagLinks.some((l) => l.tagId === t.id));
 
   const actionsFor = (item: T): MenuEntry[] => [
     { label: 'Editar', icon: Pencil, onSelect: () => (onEdit ? onEdit(item) : openForm(def, item)) },
     ...(extraActions?.(item) ?? []),
     { label: 'Duplicar', icon: Copy, onSelect: () => (onDuplicate ? onDuplicate(item) : duplicate(def.table, item.id)) },
-    ...(def.favorite ? [{ label: item.favorite ? 'Quitar de favoritos' : 'Marcar favorito', icon: Heart, onSelect: () => toggleFavorite(def.table, item.id, item.favorite) }] : []),
+    ...(def.favorite
+      ? [{ label: item.favorite ? 'Quitar de favoritos' : 'Marcar favorito', icon: Heart, onSelect: () => toggleFavorite(def.table, item.id, item.favorite) }]
+      : [{ label: favKeys.has(`${def.table}:${item.id}`) ? 'Quitar de favoritos' : 'Añadir a favoritos', icon: Star, onSelect: () => toggleAnyFavorite(def.table, item.id) }]),
+    { label: 'Etiquetas…', icon: TagIcon, onSelect: () => openTagAssign(def.table, [item.id]) },
     'divider',
     { label: 'Eliminar', icon: Trash2, danger: true, onSelect: () => deleteWithUndo(def.table, [item.id]) },
   ];
@@ -138,7 +179,7 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
         </AnimatePresence>
       </motion.div>
     ) : (
-      <motion.div layout className="flex flex-col gap-2">
+      <motion.div layout className={cn('flex flex-col', v2.compactLists ? 'gap-1 [&_.row-content]:py-0' : 'gap-2')}>
         <AnimatePresence initial={false} mode="popLayout">
           {list.map((item) => (
             <ItemShell key={item.id} actions={actionsFor(item)} onOpen={() => open(item)} variant="row" selected={selecting ? selected.includes(item.id) : undefined}>
@@ -178,7 +219,27 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
                 ]}
               />
             )}
-            {bulkActions && !selecting && (
+            {usedTags.length > 0 && (
+              <Select aria-label="Etiqueta" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} placeholder="Etiqueta" options={usedTags.map((t) => ({ value: t.id, label: `# ${t.name}` }))} className="h-10 w-auto min-w-[120px] text-sm" />
+            )}
+            {viewKey && (
+              <Menu
+                label="Filtros guardados"
+                trigger={(openMenu) => (
+                  <Button size="sm" variant="ghost" icon={Bookmark} onClick={openMenu} className="h-10" aria-label="Filtros guardados">
+                    <span className="hidden sm:inline">Filtros</span>
+                  </Button>
+                )}
+                items={[
+                  { label: 'Guardar filtro actual', icon: Plus, onSelect: saveCurrentFilter },
+                  ...(savedFilters.length ? (['divider'] as MenuEntry[]) : []),
+                  ...savedFilters.map((f) => ({ label: f.name, icon: Bookmark, onSelect: () => applySaved(f.value) })),
+                  ...(savedFilters.length ? (['divider'] as MenuEntry[]) : []),
+                  ...savedFilters.map((f) => ({ label: `Borrar «${f.name}»`, icon: X, danger: true, onSelect: () => removeSaved(f.name) })),
+                ]}
+              />
+            )}
+            {!selecting && (
               <Button size="sm" variant="ghost" icon={CheckCheck} onClick={() => setSelecting(true)} className="h-10">
                 Seleccionar
               </Button>
@@ -196,7 +257,11 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
                   {selected.length === (visible?.length ?? 0) ? 'Ninguno' : 'Todos'}
                 </button>
                 <div className="flex-1" />
-                {bulkActions?.(selected).map((a) => (
+                {[
+                  { label: 'Etiquetar', icon: TagIcon, onSelect: () => openTagAssign(def.table, selected) },
+                  ...(!def.favorite ? [{ label: 'Favoritos', icon: Star, onSelect: () => selected.forEach((id) => !favKeys.has(`${def.table}:${id}`) && toggleAnyFavorite(def.table, id)) }] : []),
+                  ...(bulkActions?.(selected) ?? []),
+                ].map((a) => (
                   <button key={a.label} type="button" disabled={!selected.length} onClick={() => (a.onSelect(), exitSelect())} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-40">
                     <a.icon size={16} /> <span className="hidden sm:inline">{a.label}</span>
                   </button>

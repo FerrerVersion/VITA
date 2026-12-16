@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Car, Fuel, Gauge, Pencil, Trash2, Wrench, Euro, TrendingUp, CalendarClock } from 'lucide-react';
+import { AlertTriangle, Cog, Sparkles, ShieldCheck, Car, Fuel, Gauge, Pencil, Trash2, Wrench, Euro, TrendingUp, CalendarClock } from 'lucide-react';
 import { db } from '@/database/db';
 import { Page } from '@/components/layout/Page';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -15,15 +15,16 @@ import { RowContent, IconTile } from '@/components/shared/EntityList';
 import { LinkedDocuments } from '@/components/shared/LinkedRecords';
 import { openForm } from '@/components/shared/formStore';
 import { deleteWithUndo } from '@/components/shared/actions';
-import { fuelDef, vehicleDef, vehicleRecordDef } from './def';
+import { breakdownDef, fuelDef, modificationDef, partDef, vehicleDef, vehicleRecordDef } from './def';
 import { vehicleName } from './VehiclesPage';
-import { vehicleStats } from './stats';
-import { VEHICLE_RECORD_KINDS, optionLabel } from '@/constants/options';
+import { kmPerDay, nextLimit, ownershipCost, vehicleStats } from './stats';
+import { BREAKDOWN_STATUS, VEHICLE_RECORD_KINDS, optionColor, optionLabel } from '@/constants/options';
 import { countdownLabel, daysUntil, formatDate, fmt, parseDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
 import type { VehicleRecord } from '@/types/entities';
 
-type Tab = 'summary' | 'maintenance' | 'fuel' | 'stats';
+type Tab = 'summary' | 'maintenance' | 'fuel' | 'breakdowns' | 'parts' | 'stats';
+const SPECIAL = ['breakdown', 'part', 'modification'];
 const km = (n?: number) => (n || n === 0 ? `${n.toLocaleString('es-ES')} km` : '—');
 
 export default function VehicleDetailPage() {
@@ -61,12 +62,17 @@ export default function VehicleDetailPage() {
   if (v === undefined) return <Page><div className="h-60" /></Page>;
   if (!v) return <Page><EmptyState icon={Car} title="Vehículo no encontrado" action={<Button onClick={() => nav('/vehiculos')}>Volver</Button>} /></Page>;
 
-  const maintenance = all.filter((r) => r.kind !== 'fuel');
+  const maintenance = all.filter((r) => r.kind !== 'fuel' && !SPECIAL.includes(r.kind));
+  const breakdowns = all.filter((r) => r.kind === 'breakdown');
+  const parts = all.filter((r) => r.kind === 'part');
+  const mods = all.filter((r) => r.kind === 'modification');
+  const perDay = kmPerDay(all);
+  const own = ownershipCost(v, all);
   const fuel = all.filter((r) => r.kind === 'fuel');
   // Próximos mantenimientos: el último de cada tipo con fecha o km de próxima revisión
   const latestByKind = new Map<string, VehicleRecord>();
-  for (const r of maintenance) if (!latestByKind.has(r.kind)) latestByKind.set(r.kind, r);
-  const upcoming = [...latestByKind.values()].filter((r) => r.nextDate || r.nextMileage);
+  for (const r of [...maintenance, ...parts]) { const k = r.kind === 'part' ? `part:${r.title}` : r.kind; if (!latestByKind.has(k)) latestByKind.set(k, r); }
+  const upcoming = [...latestByKind.values()].filter((r) => r.nextDate || r.nextMileage).sort((a, b) => (nextLimit(a, v.mileage, perDay)?.date?.getTime() ?? Infinity) - (nextLimit(b, v.mileage, perDay)?.date?.getTime() ?? Infinity));
   const label = (r: VehicleRecord) => r.title || optionLabel(VEHICLE_RECORD_KINDS, r.kind);
 
   return (
@@ -81,7 +87,7 @@ export default function VehicleDetailPage() {
         actions={<><IconButton icon={Pencil} label="Editar" size="sm" onClick={() => openForm(vehicleDef, v)} /><IconButton icon={Trash2} label="Eliminar" size="sm" onClick={() => deleteWithUndo('vehicles', [v.id], { onDone: () => nav('/vehiculos') })} /></>}
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented<Tab> value={tab} onChange={setTab} layoutId="vehicle-tabs" options={[{ value: 'summary', label: 'Resumen' }, { value: 'maintenance', label: 'Mantenimiento' }, { value: 'fuel', label: 'Repostajes' }, { value: 'stats', label: 'Estadísticas' }]} />
+        <div className="scrollbar-none -mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4"><Segmented<Tab> value={tab} onChange={setTab} layoutId="vehicle-tabs" options={[{ value: 'summary', label: 'Resumen' }, { value: 'maintenance', label: 'Mantenimiento' }, { value: 'fuel', label: 'Repostajes' }, { value: 'breakdowns', label: `Averías${breakdowns.filter((b) => b.status !== 'fixed').length ? ` (${breakdowns.filter((b) => b.status !== 'fixed').length})` : ''}` }, { value: 'parts', label: 'Piezas y mods' }, { value: 'stats', label: 'Estadísticas' }]} /></div>
         <div className="flex gap-2">
           <Button size="sm" variant="primary" icon={Fuel} onClick={() => openForm(fuelDef, { vehicleId: v.id, mileage: v.mileage })}>Repostaje</Button>
           <Button size="sm" variant="secondary" icon={Wrench} onClick={() => openForm(vehicleRecordDef, { vehicleId: v.id, mileage: v.mileage })}>Mantenimiento</Button>
@@ -103,13 +109,17 @@ export default function VehicleDetailPage() {
                 <ul className="space-y-2">
                   {upcoming.map((r) => {
                     const d = daysUntil(r.nextDate);
-                    const kmLeft = r.nextMileage && v.mileage ? r.nextMileage - v.mileage : null;
-                    const urgent = (d !== null && d <= 30) || (kmLeft !== null && kmLeft <= 1000);
+                    const lim = nextLimit(r, v.mileage, perDay);
+                    const kmLeft = lim?.kmLeft ?? null;
+                    const limDays = lim?.date ? Math.round((lim.date.getTime() - Date.now()) / 86_400_000) : null;
+                    const urgent = (limDays !== null && limDays <= 30) || (kmLeft !== null && kmLeft <= 1000);
                     return (
                       <li key={r.id} className="flex items-center gap-3 text-sm">
                         <IconTile icon={Wrench} color={urgent ? '#D65C5C' : '#7D877F'} size={34} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{label(r)}</span>
+                          {lim?.date && r.nextDate && r.nextMileage && <span className="block text-xs font-semibold" style={{ color: urgent ? '#D65C5C' : undefined }}>Lo que llegue antes: {lim.by === 'date' ? 'la fecha' : `los km (aprox. ${formatDate(lim.date.toISOString().slice(0, 10))})`}</span>}
+                          {lim?.by === 'km' && !r.nextDate && lim.date && <span className="block text-xs text-muted">Estimado según tu uso: {formatDate(lim.date.toISOString().slice(0, 10))}</span>}
                           <span className="text-xs text-muted">{[r.nextDate && `${formatDate(r.nextDate)} (${countdownLabel(d).toLowerCase()})`, r.nextMileage && `a los ${km(r.nextMileage)}${kmLeft !== null ? ` · ${kmLeft >= 0 ? `faltan ${km(kmLeft)}` : `pasado ${km(-kmLeft)}`}` : ''}`].filter(Boolean).join(' · ')}</span>
                         </span>
                       </li>
@@ -128,8 +138,22 @@ export default function VehicleDetailPage() {
                 { label: 'Color', value: v.color },
                 { label: 'Compra', value: v.purchaseDate ? formatDate(v.purchaseDate) : undefined },
                 { label: 'Precio de compra', value: v.purchasePrice ? formatMoney(v.purchasePrice) : undefined },
+                { label: 'Valor actual', value: v.currentValue !== undefined ? formatMoney(v.currentValue) : undefined },
+                { label: 'Motor', value: [v.engine, v.engineCode, v.displacement && `${v.displacement} cc`].filter(Boolean).join(' · ') || undefined },
+                { label: 'Cambio', value: v.transmission },
+                { label: 'Bastidor', value: v.vin },
               ]} />
               {v.info && <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm whitespace-pre-wrap">{v.info}</p>}
+            </section>
+            <section className="card p-4">
+              <h3 className="mb-2 font-bold">Coste de propiedad</h3>
+              <InfoGrid items={[
+                { label: 'Depreciación', value: v.purchasePrice && v.currentValue !== undefined ? formatMoney(own.depreciation) : 'Indica precio y valor actual' },
+                { label: 'Uso (combustible + taller)', value: formatMoney(own.running) },
+                { label: 'Total', value: <b>{formatMoney(own.total)}</b> },
+                { label: 'Por mes', value: own.perMonth !== null ? formatMoney(own.perMonth) : undefined },
+                { label: 'Por km', value: own.perKm !== null ? formatMoney(own.perKm) : undefined },
+              ]} />
             </section>
             <LinkedDocuments type="vehicle" id={v.id} category="Vehículos" />
           </aside>
@@ -138,6 +162,20 @@ export default function VehicleDetailPage() {
 
       {tab === 'maintenance' && (
         <ChildSection<VehicleRecord> title="Historial de mantenimiento" icon={Wrench} def={vehicleRecordDef} items={maintenance} newInitial={{ vehicleId: v.id, mileage: v.mileage }} addLabel="Mantenimiento" emptyText="Aceite, filtros, neumáticos, ITV, seguro…" renderRow={(r) => <RecordRow r={r} label={label(r)} />} />
+      )}
+
+      {tab === 'breakdowns' && (
+        <ChildSection<VehicleRecord> title="Averías" icon={AlertTriangle} def={breakdownDef} items={[...breakdowns].sort((a, b) => Number(a.status === 'fixed') - Number(b.status === 'fixed'))} newInitial={{ vehicleId: v.id, kind: 'breakdown', mileage: v.mileage, status: 'open' }} addLabel="Avería" emptyText="Registra síntomas, códigos OBD, diagnóstico, presupuesto y coste final."
+          renderRow={(r) => <RowContent leading={<IconTile icon={AlertTriangle} color={optionColor(BREAKDOWN_STATUS, r.status ?? 'open')} size={36} />} title={r.title ?? 'Avería'} subtitle={[formatDate(r.date), r.mileage && km(r.mileage), r.obdCode, r.workshop].filter(Boolean).join(' · ')} meta={<Badge color={optionColor(BREAKDOWN_STATUS, r.status ?? 'open')}>{optionLabel(BREAKDOWN_STATUS, r.status ?? 'open')}</Badge>} trailing={r.cost ? <span className="font-bold tabular">{formatMoney(r.cost)}</span> : r.estimate ? <span className="text-sm text-muted tabular">≈ {formatMoney(r.estimate)}</span> : undefined} />} />
+      )}
+
+      {tab === 'parts' && (
+        <div className="space-y-4">
+          <ChildSection<VehicleRecord> title="Piezas" icon={Cog} def={partDef} items={parts} newInitial={{ vehicleId: v.id, kind: 'part', mileage: v.mileage }} addLabel="Pieza" emptyText="Marca, referencia, precio, km de montaje y garantía."
+            renderRow={(r) => <RowContent leading={<IconTile icon={Cog} color="#7D877F" size={36} />} title={r.title ?? 'Pieza'} subtitle={[r.brand, r.reference, formatDate(r.date), r.mileage && km(r.mileage)].filter(Boolean).join(' · ')} meta={r.warrantyUntil ? <Badge color={(daysUntil(r.warrantyUntil) ?? 0) < 0 ? '#A39E93' : '#36A269'}><ShieldCheck size={10} /> {(daysUntil(r.warrantyUntil) ?? 0) < 0 ? 'Garantía vencida' : `Garantía hasta ${formatDate(r.warrantyUntil)}`}</Badge> : undefined} trailing={r.cost ? <span className="font-bold tabular">{formatMoney(r.cost)}</span> : undefined} />} />
+          <ChildSection<VehicleRecord> title="Modificaciones" icon={Sparkles} def={modificationDef} items={mods} newInitial={{ vehicleId: v.id, kind: 'modification', planned: false }} addLabel="Modificación" emptyText="Realizadas o planificadas, con su coste."
+            renderRow={(r) => <RowContent leading={<IconTile icon={Sparkles} color="#9A86C5" size={36} />} title={r.title ?? 'Modificación'} subtitle={formatDate(r.date)} meta={r.planned ? <Badge color="#8298C5">Planificada</Badge> : <Badge color="#36A269">Hecha</Badge>} trailing={r.cost ? <span className={r.planned ? 'text-muted tabular' : 'font-bold tabular'}>{formatMoney(r.cost)}</span> : undefined} />} />
+        </div>
       )}
 
       {tab === 'fuel' && (

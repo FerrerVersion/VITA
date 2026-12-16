@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, Trash2 } from 'lucide-react';
-import { Field, Input, Select, Switch, Textarea } from '@/components/ui/Field';
+import { Chip, Field, Input, Select, Switch, Textarea } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { saveRecord } from '@/database/repositories/base';
@@ -69,7 +69,7 @@ function toFormValues(def: EntityDef, rec: Values): Values {
     const v = rec[f.name];
     if (f.type === 'money') out[f.name] = v === undefined || v === null ? '' : centsToInput(v as number);
     else if (f.type === 'number') out[f.name] = v === undefined || v === null ? '' : String(v);
-    else if (['text', 'textarea', 'select', 'category', 'date', 'time', 'url', 'color', 'emoji'].includes(f.type))
+    else if (['text', 'textarea', 'select', 'chips', 'category', 'date', 'time', 'url', 'color', 'emoji'].includes(f.type))
       out[f.name] = v === undefined || v === null ? '' : typeof v === 'number' ? String(v) : v;
   }
   return out;
@@ -89,6 +89,23 @@ function fromFormValues(def: EntityDef, values: Values): Values {
     }
   }
   return out;
+}
+
+const WEEKDAY_OPTIONS = [
+  { value: '1', label: 'L' }, { value: '2', label: 'M' }, { value: '3', label: 'X' }, { value: '4', label: 'J' }, { value: '5', label: 'V' }, { value: '6', label: 'S' }, { value: '0', label: 'D' },
+];
+
+/** Selección múltiple con chips. */
+export function MultiChips({ value = [], onChange, options }: { value?: string[]; onChange: (v: string[]) => void; options: { value: string; label: string; color?: string }[] }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <Chip key={o.value} active={value.includes(o.value)} color={o.color} onClick={() => onChange(value.includes(o.value) ? value.filter((x) => x !== o.value) : [...value, o.value])}>
+          {o.label}
+        </Chip>
+      ))}
+    </div>
+  );
 }
 
 export interface EntityFormProps {
@@ -216,6 +233,12 @@ export function EntityForm({ def, initial, onSaved, onCancel, onDelete, submitLa
                 return <StepsEditor value={v} onChange={set} />;
               case 'account':
                 return <AccountSelect value={v} onChange={set} invalid={!!error} />;
+              case 'weekdays':
+                return <MultiChips value={(v as number[] | undefined)?.map(String)} onChange={(x) => set(x.map(Number))} options={WEEKDAY_OPTIONS} />;
+              case 'multiselect':
+                return <MultiChips value={v} onChange={set} options={f.options ?? []} />;
+              case 'custom':
+                return <>{f.render?.(v, set, values)}</>;
             }
           }}
         />
