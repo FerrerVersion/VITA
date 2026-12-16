@@ -7,6 +7,8 @@ import { Toaster } from '@/components/ui/Toast';
 import { ConfirmHost } from '@/components/ui/Confirm';
 import { FormHost } from '@/components/shared/FormHost';
 import { AddToShoppingHost } from '@/features/shopping/AddToShoppingModal';
+import { FinanceDialogsHost } from '@/features/finances/dialogs';
+import { ensureFinanceIntegrity } from '@/services/accounts';
 import { LogoMark } from '@/components/shared/Logo';
 import { useThemeSync } from '@/hooks/useTheme';
 import { usePrefs } from '@/hooks/usePrefs';
@@ -35,6 +37,8 @@ export default function App() {
     requestPersistence().catch(() => undefined);
     // Guarda en IndexedDB la personalización de Inicio y de la barra inferior (migra la de versiones anteriores).
     ensureUiLayout().catch(() => undefined);
+    // Cuenta por defecto y movimientos sin cuenta (copias antiguas importadas).
+    ensureFinanceIntegrity().catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -48,6 +52,7 @@ export default function App() {
       {profile === undefined ? <Splash /> : <RouterProvider router={router} />}
       <FormHost />
       <AddToShoppingHost />
+      <FinanceDialogsHost />
       <ConfirmHost />
       <Toaster />
       <PWAUpdater />

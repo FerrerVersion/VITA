@@ -3,6 +3,7 @@ import { db } from '@/database/db';
 import { DATA_TABLES } from '@/database/schema';
 import { DB_VERSION } from '@/database/migrations';
 import { usePrefs, PREF_DEFAULTS } from '@/hooks/usePrefs';
+import { ensureFinanceIntegrity } from './accounts';
 import type { FileRecord } from '@/types/entities';
 
 export const BACKUP_FORMAT = 1;
@@ -155,6 +156,8 @@ export async function importBackup(file: Blob, mode: 'merge' | 'replace'): Promi
     const prefs = JSON.parse(strFromU8(archive['prefs.json']));
     usePrefs.getState().set({ ...PREF_DEFAULTS, ...prefs });
   }
+  // Copias anteriores a las cuentas: crea la cuenta por defecto y asigna sus movimientos.
+  await ensureFinanceIntegrity();
   return result;
 }
 

@@ -27,6 +27,7 @@ export const router = createBrowserRouter([
       { path: 'deseos', element: p(() => import('@/features/wishlist/WishlistPage')) },
       { path: 'personas', element: p(() => import('@/features/contacts/ContactsPage')) },
       { path: 'economia', element: p(() => import('@/features/finances/FinancesPage')) },
+      { path: 'economia/cuentas/:id', element: p(() => import('@/features/finances/AccountDetailPage')) },
       { path: 'presupuestos', element: p(() => import('@/features/budgets/BudgetsPage')) },
       { path: 'objetivos', element: p(() => import('@/features/goals/GoalsPage')) },
       { path: 'objetivos/:id', element: p(() => import('@/features/goals/GoalDetailPage')) },

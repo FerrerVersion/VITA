@@ -50,6 +50,8 @@ export interface Profile {
   avatar?: string; // emoji
   birthday?: ISODate;
   color?: string;
+  /** Contacto que representa al propio usuario (se fusiona con el perfil en Economía para no duplicarlo). */
+  linkedContactId?: ID;
   onboarded: boolean;
   createdAt: string;
   updatedAt: string;
@@ -256,8 +258,25 @@ export interface ShareSplit {
   amount: Cents;
 }
 
+/**
+ * Tipos de movimiento.
+ * - income/expense: ingresos y gastos reales (cuentan en el balance).
+ * - transfer: una de las dos patas de una transferencia entre cuentas (no cuenta como ingreso/gasto).
+ * - contribution/withdrawal: aportación o retirada de una cuenta (p. ej. compartida) por una persona.
+ * - adjustment: ajuste de saldo (corrección), suma o resta según `flow`.
+ */
+export type TransactionType = 'expense' | 'income' | 'transfer' | 'contribution' | 'withdrawal' | 'adjustment';
+
 export interface Transaction extends BaseRecord {
-  type: 'expense' | 'income';
+  type: TransactionType;
+  /** Cuenta a la que pertenece el movimiento. Vacía solo en gastos compartidos pagados fuera de VITA. */
+  accountId?: ID;
+  /** Persona que realiza el movimiento ('me' o id de contacto). */
+  personId?: ID;
+  /** Sentido del dinero en la cuenta para transferencias y ajustes. */
+  flow?: 'in' | 'out';
+  /** Transferencia (o liquidación) a la que pertenece esta pata. */
+  transferId?: ID;
   title: string;
   description?: string;
   amount: Cents;
@@ -291,6 +310,52 @@ export interface Settlement extends BaseRecord {
   amount: Cents;
   date: ISODate;
   notes?: string;
+  /** Cuentas de VITA implicadas (opcionales). Si hay alguna, se genera una transferencia vinculada. */
+  fromAccountId?: ID;
+  toAccountId?: ID;
+  transferId?: ID;
+}
+
+export type AccountType = 'personal' | 'shared' | 'bank' | 'cash' | 'savings' | 'travel' | 'custom';
+
+export interface AccountHolder {
+  personId: ID; // 'me' o id de contacto
+  /** Participación en porcentaje (0-100). */
+  share: number;
+}
+
+/** Cuenta económica local (no es una cuenta bancaria real ni de usuario). */
+export interface Account extends BaseRecord {
+  name: string;
+  description?: string;
+  icon?: string; // emoji
+  color: string;
+  photoId?: ID;
+  initialBalance: Cents;
+  openedAt: ISODate;
+  type: AccountType;
+  holders: AccountHolder[];
+  currency: string;
+  /** 1 = suma en el saldo total y en el balance general. */
+  includeInTotal: 0 | 1;
+  archived: 0 | 1;
+  /** Cuenta por defecto para los movimientos nuevos. */
+  isDefault?: 0 | 1;
+  order?: number;
+}
+
+/** Transferencia entre cuentas: sus dos patas son movimientos con el mismo `transferId`. */
+export interface Transfer extends BaseRecord {
+  kind: 'transfer' | 'contribution' | 'settlement';
+  fromAccountId?: ID;
+  toAccountId?: ID;
+  amount: Cents;
+  date: ISODate;
+  title: string;
+  notes?: string;
+  /** Quién hace la aportación (kind = contribution). */
+  personId?: ID;
+  settlementId?: ID;
 }
 
 export interface Budget extends BaseRecord {
@@ -302,6 +367,8 @@ export interface Budget extends BaseRecord {
   startDate?: ISODate;
   endDate?: ISODate;
   tripId?: ID;
+  /** Si se indica, solo cuentan los gastos de esa cuenta. */
+  accountId?: ID;
   alertAt?: number; // porcentaje
   notes?: string;
 }
@@ -322,6 +389,7 @@ export interface Goal extends BaseRecord {
   notes?: string;
   contactIds?: ID[];
   tripId?: ID;
+  accountId?: ID;
   completedAt?: string;
 }
 
@@ -344,6 +412,7 @@ export interface Savings extends BaseRecord {
   status: 'active' | 'completed' | 'paused';
   goalId?: ID;
   tripId?: ID;
+  accountId?: ID;
 }
 
 export interface SavingsMovement extends BaseRecord {

@@ -3,7 +3,7 @@ import type { Option } from '@/constants/options';
 export type FieldType =
   | 'text' | 'textarea' | 'number' | 'money' | 'date' | 'time' | 'select' | 'chips' | 'category' | 'contact' | 'contacts'
   | 'photos' | 'color' | 'emoji' | 'url' | 'tags' | 'rating' | 'boolean' | 'priority' | 'recurrence' | 'checklist'
-  | 'relation' | 'file' | 'ingredients' | 'steps' | 'reminder';
+  | 'relation' | 'file' | 'ingredients' | 'steps' | 'reminder' | 'account';
 
 export interface RelationConfig {
   table: string;

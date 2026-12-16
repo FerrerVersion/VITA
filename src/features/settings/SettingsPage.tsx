@@ -37,7 +37,7 @@ const MODULE_TABLES: { key: string; tables: string[] }[] = [
   { key: 'memories', tables: ['memories', 'albums'] },
   { key: 'wishlist', tables: ['wishes'] },
   { key: 'contacts', tables: ['contacts'] },
-  { key: 'finances', tables: ['transactions', 'settlements'] },
+  { key: 'finances', tables: ['transactions', 'settlements', 'accounts', 'transfers'] },
   { key: 'budgets', tables: ['budgets'] },
   { key: 'goals', tables: ['goals', 'goalMilestones'] },
   { key: 'savings', tables: ['savings', 'savingsMovements'] },

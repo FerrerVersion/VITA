@@ -39,6 +39,7 @@ export const petLogDef: EntityDef = {
     { name: 'value', label: 'Duración (min)', type: 'number', half: true, showIf: (v) => v.kind === 'walk' },
     { name: 'nextDate', label: 'Próxima fecha / recordatorio', type: 'date', half: true, showIf: (v) => ['vaccine', 'vet', 'medication', 'bath', 'care'].includes(v.kind as string) },
     { name: 'cost', label: 'Coste', type: 'money', half: true, hint: 'Se registrará también como gasto' },
+    { name: 'accountId', label: 'Cuenta de pago', type: 'account', showIf: (v) => !!v.cost },
     { name: 'notes', label: 'Notas', type: 'textarea', advanced: true },
   ],
   afterSave: async (id, v) => {
@@ -46,7 +47,7 @@ export const petLogDef: EntityDef = {
     if (!petId) return;
     const pet = await db.pets.get(petId);
     const kind = PET_LOG_KINDS.find((o) => o.value === v.kind)?.label ?? 'Mascota';
-    await syncLinkedExpense({ field: 'petId', ownerId: petId, sourceId: id, amount: v.cost as number | undefined, title: `${(v.title as string) || kind} · ${pet?.name ?? ''}`.trim(), date: v.date as string, category: 'Mascotas' });
+    await syncLinkedExpense({ field: 'petId', ownerId: petId, sourceId: id, amount: v.cost as number | undefined, title: `${(v.title as string) || kind} · ${pet?.name ?? ''}`.trim(), date: v.date as string, category: 'Mascotas', accountId: v.accountId as string | undefined });
     if (v.kind === 'weight' && v.value) {
       const latest = await db.petLogs.where('[petId+kind]').equals([petId, 'weight']).reverse().sortBy('date');
       if (latest[0]?.id === id) await db.pets.update(petId, { weight: Number(v.value), updatedAt: new Date().toISOString() });

@@ -44,5 +44,20 @@ export const SCHEMA_V1: Record<string, string> = {
   activity: 'id, module, createdAt',
 };
 
+/**
+ * Versión 2: cuentas económicas, transferencias y aportaciones.
+ * Solo incluye las tablas nuevas o cuyos índices cambian.
+ */
+export const SCHEMA_V2: Record<string, string> = {
+  transactions:
+    'id, type, date, category, seriesId, [seriesId+date], tripId, planId, vehicleId, petId, maintenanceId, shared, updatedAt, accountId, [accountId+date], transferId, personId',
+  settlements: 'id, fromId, toId, date, transferId',
+  budgets: 'id, type, category, tripId, updatedAt, accountId',
+  goals: 'id, status, deadline, tripId, updatedAt, accountId',
+  savings: 'id, status, goalId, tripId, updatedAt, accountId',
+  accounts: 'id, type, archived, isDefault, order, updatedAt',
+  transfers: 'id, kind, fromAccountId, toAccountId, settlementId, date',
+};
+
 /** Tablas que contienen datos personales exportables (todas salvo ficheros, que se exportan aparte). */
-export const DATA_TABLES = Object.keys(SCHEMA_V1).filter((t) => t !== 'files');
+export const DATA_TABLES = [...new Set([...Object.keys(SCHEMA_V1), ...Object.keys(SCHEMA_V2)])].filter((t) => t !== 'files');

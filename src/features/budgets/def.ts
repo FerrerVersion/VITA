@@ -11,6 +11,7 @@ export const budgetDef: EntityDef = {
     { name: 'name', label: 'Nombre', type: 'text', required: true, placeholder: 'Ocio del mes' },
     { name: 'amount', label: 'Importe máximo', type: 'money', required: true, half: true },
     { name: 'type', label: 'Tipo', type: 'select', options: BUDGET_TYPES, required: true, half: true },
+    { name: 'accountId', label: 'Cuenta', type: 'relation', relation: { table: 'accounts', label: (r) => r.name, filter: (r) => !r.archived }, advanced: true, half: true, hint: 'Solo cuenta los gastos de esta cuenta' },
     { name: 'category', label: 'Categoría de gasto', type: 'category', scope: 'expense', baseOptions: EXPENSE_CATEGORIES, showIf: (v) => v.type === 'category' || v.type === 'custom' },
     { name: 'tripId', label: 'Viaje', type: 'relation', relation: { table: 'trips', label: (r) => r.name }, showIf: (v) => v.type === 'trip' },
     { name: 'period', label: 'Periodo', type: 'select', options: BUDGET_PERIODS, required: true, half: true },

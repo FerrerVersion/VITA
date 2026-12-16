@@ -1,4 +1,4 @@
-import { Activity, Landmark, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowDownLeft, ArrowUpRight, CreditCard, HandCoins, Landmark, Scale, Wallet, type LucideIcon } from 'lucide-react';
 import { MODULE_BY_KEY } from './modules';
 
 export interface HomeSectionMeta {
@@ -28,6 +28,13 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
   fromModule('wishlist', 'Lista de deseos', 'Deseos pendientes por prioridad'),
   { key: 'economy', label: 'Economía', description: 'Balance del mes: ingresos y gastos', icon: Landmark, color: '#4F7063', path: '/economia' },
   fromModule('finances', 'Gastos e ingresos', 'Últimos movimientos registrados'),
+  { key: 'totalBalance', label: 'Saldo total', description: 'Saldo de las cuentas incluidas en el balance', icon: Wallet, color: '#4F7063', path: '/economia' },
+  { key: 'accountsSummary', label: 'Resumen de cuentas', description: 'Saldo de cada cuenta activa', icon: Landmark, color: '#5F95B5', path: '/economia?tab=accounts' },
+  { key: 'accountCards', label: 'Cuenta específica', description: 'Tarjetas de las cuentas que elijas', icon: CreditCard, color: '#8298C5', path: '/economia?tab=accounts' },
+  { key: 'recentExpenses', label: 'Gastos recientes', description: 'Tus últimos gastos', icon: ArrowUpRight, color: '#D65C5C', path: '/economia?tab=movements' },
+  { key: 'recentIncome', label: 'Ingresos recientes', description: 'Tus últimos ingresos', icon: ArrowDownLeft, color: '#36A269', path: '/economia?tab=movements' },
+  { key: 'debts', label: 'Deudas pendientes', description: 'Quién debe a quién en los gastos compartidos', icon: Scale, color: '#D08A5C', path: '/economia?tab=shared' },
+  { key: 'contributions', label: 'Aportaciones compartidas', description: 'Lo que aporta cada titular a las cuentas compartidas', icon: HandCoins, color: '#6E9E7A', path: '/economia?tab=shared' },
   fromModule('budgets', 'Presupuestos', 'Cuánto llevas gastado de cada presupuesto'),
   fromModule('goals', 'Objetivos', 'Progreso de tus objetivos activos'),
   fromModule('savings', 'Huchas virtuales', 'Lo ahorrado en cada hucha'),

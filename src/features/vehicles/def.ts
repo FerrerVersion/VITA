@@ -36,7 +36,7 @@ async function afterVehicleRecord(id: string, v: Record<string, unknown>) {
   const label = kind === 'fuel' ? 'Repostaje' : (VEHICLE_RECORD_KINDS.find((o) => o.value === kind)?.label ?? 'Mantenimiento');
   const vehicle = await db.vehicles.get(vehicleId);
   const name = vehicle ? `${vehicle.brand} ${vehicle.model}` : 'vehículo';
-  await syncLinkedExpense({ field: 'vehicleId', ownerId: vehicleId, sourceId: id, amount: v.cost as number | undefined, title: `${(v.title as string) || label} · ${name}`, date: v.date as string, category: 'Vehículos' });
+  await syncLinkedExpense({ field: 'vehicleId', ownerId: vehicleId, sourceId: id, amount: v.cost as number | undefined, title: `${(v.title as string) || label} · ${name}`, date: v.date as string, category: 'Vehículos', accountId: v.accountId as string | undefined });
   const km = Number(v.mileage ?? 0);
   if (vehicle && km > (vehicle.mileage ?? 0)) await db.vehicles.update(vehicleId, { mileage: km, updatedAt: new Date().toISOString() });
 }
@@ -53,6 +53,7 @@ export const vehicleRecordDef: EntityDef = {
     { name: 'date', label: 'Fecha', type: 'date', required: true, half: true },
     { name: 'mileage', label: 'Kilometraje', type: 'number', suffix: 'km', half: true },
     { name: 'cost', label: 'Coste', type: 'money', half: true, hint: 'Se registrará también como gasto' },
+    { name: 'accountId', label: 'Cuenta de pago', type: 'account', showIf: (v) => !!v.cost },
     { name: 'workshop', label: 'Taller', type: 'text', half: true },
     { name: 'nextDate', label: 'Próxima revisión (fecha)', type: 'date', half: true },
     { name: 'nextMileage', label: 'Próxima revisión (km)', type: 'number', suffix: 'km', half: true },
@@ -74,6 +75,7 @@ export const fuelDef: EntityDef = {
     { name: 'liters', label: 'Litros', type: 'number', suffix: 'L', required: true, half: true },
     { name: 'pricePerLiter', label: 'Precio por litro', type: 'number', suffix: '€/L', half: true, hint: 'Se calcula si indicas el total' },
     { name: 'cost', label: 'Importe total', type: 'money', half: true, hint: 'Se calcula si indicas el precio por litro' },
+    { name: 'accountId', label: 'Cuenta de pago', type: 'account' },
     { name: 'fullTank', label: 'Depósito completo', type: 'boolean', placeholder: 'He llenado el depósito', half: true },
     { name: 'notes', label: 'Notas', type: 'textarea', advanced: true },
   ],

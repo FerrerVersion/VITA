@@ -3,15 +3,16 @@ import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react'
 import { Check, ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, LayoutDashboard, LayoutGrid, Lock, RotateCcw, type LucideIcon } from 'lucide-react';
 import { Section } from './SettingsUI';
 import { Button } from '@/components/ui/Button';
-import { Switch } from '@/components/ui/Field';
+import { Chip, Switch } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from '@/components/ui/Toast';
 import { IconTile } from '@/components/shared/EntityList';
 import { HOME_SECTION_BY_KEY } from '@/constants/homeSections';
 import { MODULE_BY_KEY, SECTIONS as MODULE_SECTIONS } from '@/constants/modules';
 import {
-  defaultLayout, hideAllHome, moveHomeSection, moveNavSlot, NAV_CANDIDATES, resetHome, resetNav, setHomeOrder, setHomeVisible, setNavOrder, setNavSlot, showAllHome, useUiLayout,
+  defaultLayout, hideAllHome, moveHomeSection, moveNavSlot, NAV_CANDIDATES, resetHome, resetNav, setHomeOrder, setHomeVisible, setNavOrder, setNavSlot, showAllHome, useUiLayout, setHomeAccounts,
 } from '@/services/uiLayout';
+import { useAccounts } from '@/components/shared/AccountPicker';
 import { cn } from '@/utils/cn';
 
 const spring = { type: 'spring', stiffness: 520, damping: 40 } as const;
@@ -152,6 +153,25 @@ function VisibleRow({ k, index, count, onToggle, onMove, onDragStart, onDragEnd 
   );
 }
 
+/** Cuentas que aparecen en la sección «Cuenta específica» de Inicio. */
+function HomeAccountsPicker({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
+  const accounts = useAccounts();
+  return (
+    <div>
+      <GroupLabel>Cuentas en Inicio</GroupLabel>
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-line p-3">
+        {(accounts ?? []).map((a) => (
+          <Chip key={a.id} color={a.color} active={selected.includes(a.id)} onClick={() => onChange(selected.includes(a.id) ? selected.filter((x) => x !== a.id) : [...selected, a.id])}>
+            {a.icon ? `${a.icon} ` : ''}{a.name}
+          </Chip>
+        ))}
+        {!accounts?.length && <p className="text-sm text-muted">Aún no tienes cuentas.</p>}
+      </div>
+      <p className="mt-1.5 px-1 text-xs text-muted">{selected.length ? 'Se mostrarán en el orden en que las elijas.' : 'Si no eliges ninguna, se muestra la cuenta por defecto.'}</p>
+    </div>
+  );
+}
+
 export function HomeCustomizeSection() {
   const layout = useUiLayout();
   const [stamp, run] = useSavedFlash();
@@ -203,6 +223,8 @@ export function HomeCustomizeSection() {
         )}
         {(visible?.length ?? 0) > 1 && <p className="mt-1.5 px-1 text-xs text-muted">Arrastra desde <GripVertical size={12} className="inline align-[-2px]" /> o usa las flechas para cambiar el orden.</p>}
       </div>
+
+      {visible?.includes('accountCards') && <HomeAccountsPicker selected={layout?.homeAccounts ?? []} onChange={(ids) => run(setHomeAccounts(ids))} />}
 
       {hidden.length > 0 && (
         <div>

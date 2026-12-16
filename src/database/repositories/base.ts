@@ -88,6 +88,23 @@ export async function duplicateRecord(tableName: string, id: string, overrides: 
 /** Instantánea para deshacer: registros eliminados y registros modificados antes del cambio. */
 export type Snapshot = Record<string, AnyRecord[]>;
 
+/** Movimientos, transferencias y liquidaciones enlazados que deben borrarse juntos. */
+async function financeClosure(tableName: string, ids: string[]): Promise<Record<string, Set<string>>> {
+  if (!['transactions', 'transfers', 'settlements'].includes(tableName)) return {};
+  const out = { transactions: new Set<string>(), transfers: new Set<string>(), settlements: new Set<string>() };
+  const transferIds = new Set<string>();
+  if (tableName === 'transactions') for (const t of await db.transactions.bulkGet(ids)) if (t?.transferId) transferIds.add(t.transferId);
+  if (tableName === 'transfers') ids.forEach((i) => transferIds.add(i));
+  if (tableName === 'settlements') for (const s of await db.settlements.bulkGet(ids)) if (s?.transferId) transferIds.add(s.transferId);
+  for (const tr of await db.transfers.bulkGet([...transferIds])) {
+    if (!tr) continue;
+    out.transfers.add(tr.id);
+    if (tr.settlementId) out.settlements.add(tr.settlementId);
+  }
+  if (transferIds.size) for (const leg of await db.transactions.where('transferId').anyOf([...transferIds]).toArray()) out.transactions.add(leg.id);
+  return out;
+}
+
 export async function removeRecords(tableName: string, ids: string[]): Promise<Snapshot> {
   const snapshot: Snapshot = {};
   const push = (t: string, rows: AnyRecord[]) => {
@@ -97,6 +114,17 @@ export async function removeRecords(tableName: string, ids: string[]): Promise<S
   await db.transaction('rw', db.tables, async () => {
     const rows = (await table(tableName).bulkGet(ids)).filter(Boolean) as AnyRecord[];
     push(tableName, rows);
+    // Transferencias y liquidaciones: sus partes se eliminan siempre juntas (nunca queda media transferencia).
+    const linked = await financeClosure(tableName, ids);
+    for (const [t, set] of Object.entries(linked)) {
+      if (t === tableName || !set.size) continue;
+      const extra = (await table(t).bulkGet([...set])).filter(Boolean) as AnyRecord[];
+      push(t, extra);
+      await table(t).bulkDelete(extra.map((r) => r.id));
+    }
+    if (linked[tableName]) ids = [...new Set([...ids, ...linked[tableName]])];
+    const extraSame = (await table(tableName).bulkGet(ids)).filter((r) => r && !rows.some((x) => x.id === r.id)) as AnyRecord[];
+    push(tableName, extraSame);
     for (const c of CASCADE_DELETE[tableName] ?? []) {
       const children = await table(c.table).where(c.field).anyOf(ids).toArray();
       push(c.table, children);

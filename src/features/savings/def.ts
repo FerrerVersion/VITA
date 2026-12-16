@@ -12,6 +12,7 @@ export const savingsDef: EntityDef = {
     { name: 'name', label: 'Nombre', type: 'text', required: true, placeholder: 'Viaje a Japón' },
     { name: 'target', label: 'Cantidad objetivo', type: 'money', required: true, half: true },
     { name: 'targetDate', label: 'Fecha objetivo', type: 'date', half: true },
+    { name: 'accountId', label: 'Cuenta', type: 'relation', relation: { table: 'accounts', label: (r) => r.name, filter: (r) => !r.archived }, advanced: true, half: true, hint: 'Cuenta donde se guarda el dinero' },
     { name: 'icon', label: 'Icono', type: 'emoji' },
     { name: 'color', label: 'Color', type: 'color' },
     { name: 'goalId', label: 'Objetivo relacionado', type: 'relation', relation: { table: 'goals', label: (r) => r.title }, half: true, advanced: true },

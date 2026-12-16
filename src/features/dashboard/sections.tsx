@@ -38,7 +38,16 @@ import { tripDates } from '@/features/travel/TripsPage';
 import { petAge } from '@/features/pets/PetsPage';
 import { vehicleName } from '@/features/vehicles/VehiclesPage';
 import { getCalendarItems, upcomingAnnual } from '@/services/calendar';
-import { budgetSpent, inRange, myAmount, summarize } from '@/services/finance';
+import { budgetSpent, inRange, myAmount, signedAmount, summarize } from '@/services/finance';
+import { incomeDef } from '@/features/finances/def';
+import { personalScope, useFinanceData } from '@/features/finances/data';
+import { AccountCard, AnimatedMoney } from '@/features/finances/components';
+import { MiniMovements } from '@/features/finances/MiniMovements';
+import { AccountIcon } from '@/components/shared/AccountPicker';
+import { contributionsByPerson, totalBalance } from '@/services/accounts';
+import { usePeople } from '@/services/people';
+import { useUiLayout } from '@/services/uiLayout';
+import { usePrefs } from '@/hooks/usePrefs';
 import { HOME_SECTION_BY_KEY } from '@/constants/homeSections';
 import { MODULES } from '@/constants/modules';
 import { MEAL_SLOTS, PRIORITY_RANK } from '@/constants/options';
@@ -384,7 +393,7 @@ function FinancesSection() {
       ) : (
         <ul className="space-y-1">
           {txs.map((t) => (
-            <RowLink key={t.id} to={`/economia?open=${t.id}`} aside={<span className={cn('shrink-0 text-sm font-bold tabular', t.type === 'income' ? 'text-success' : 'text-ink')}>{t.type === 'income' ? '+' : '−'}{formatMoney(myAmount(t))}</span>}>
+            <RowLink key={t.id} to={`/economia?open=${t.id}`} aside={<span className={cn('shrink-0 text-sm font-bold tabular', signedAmount(t) > 0 ? 'text-success' : 'text-ink')}>{signedAmount(t) > 0 ? '+' : '−'}{formatMoney(t.shared ? myAmount(t) : t.amount)}</span>}>
               <Primary>{t.title}</Primary>
               <Secondary>{formatDate(t.date, 'relative')} · {t.category}</Secondary>
             </RowLink>
@@ -832,6 +841,143 @@ function ActivitySection() {
 }
 
 /** Componente de cada sección de Inicio. Las claves coinciden con `HOME_SECTIONS`. */
+// ——— Economía: cuentas, deudas y aportaciones ———
+
+function useHomeFinance() {
+  return useFinanceData();
+}
+
+function TotalBalanceSection() {
+  const data = useHomeFinance();
+  const currency = usePrefs((s) => s.currency);
+  const nav = useNavigate();
+  if (!data) return <Panel><Loading /></Panel>;
+  const active = data.accounts.filter((a) => !a.archived);
+  const { total } = totalBalance(active, data.balances, currency);
+  const key = format(new Date(), 'yyyy-MM');
+  const s = summarize(personalScope(data).filter((t) => t.date.startsWith(key)));
+  return (
+    <motion.section variants={staggerItem} className="relative min-w-0 overflow-hidden rounded-3xl bg-ink p-5 text-bg shadow-lift">
+      <span aria-hidden className="absolute -top-20 -right-10 size-52 rounded-full bg-accent/30 blur-2xl" />
+      <button type="button" onClick={() => nav('/economia')} className="relative block w-full text-left">
+        <p className="text-xs font-semibold tracking-wider uppercase opacity-70">Saldo total</p>
+        <AnimatedMoney value={total} currency={currency} className="block truncate text-[34px] leading-tight font-bold tracking-tight" />
+        <p className="mt-1 truncate text-sm opacity-75">Este mes: +{formatMoney(s.income)} · −{formatMoney(s.expense)}</p>
+      </button>
+    </motion.section>
+  );
+}
+
+function AccountsSummarySection() {
+  const data = useHomeFinance();
+  const nav = useNavigate();
+  const active = data?.accounts.filter((a) => !a.archived) ?? [];
+  return (
+    <Panel>
+      <Title k="accountsSummary" count={active.length || undefined} />
+      {!data ? <Loading /> : (
+        <ul className="space-y-1">
+          {active.slice(0, 6).map((a) => (
+            <li key={a.id}>
+              <button type="button" onClick={() => nav(`/economia/cuentas/${a.id}`)} className="flex w-full min-w-0 items-center gap-3 rounded-xl p-2 text-left hover:bg-surface-2">
+                <AccountIcon account={a} size={34} />
+                <span className="min-w-0 flex-1"><Primary>{a.name}</Primary><Secondary>{a.holders.length > 1 ? `${a.holders.length} titulares` : a.includeInTotal ? 'Incluida en el total' : 'Fuera del total'}</Secondary></span>
+                <span className="shrink-0 text-sm font-bold tabular">{formatMoney(data.balances.get(a.id) ?? 0, a.currency)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function AccountCardsSection() {
+  const data = useHomeFinance();
+  const layout = useUiLayout();
+  const nav = useNavigate();
+  if (!data) return <Panel><Loading /></Panel>;
+  const chosen = (layout?.homeAccounts ?? []).map((id) => data.accMap.get(id)).filter((a): a is NonNullable<typeof a> => !!a && !a.archived);
+  const list = chosen.length ? chosen : data.accounts.filter((a) => a.isDefault && !a.archived);
+  return (
+    <motion.section variants={staggerItem} className="grid min-w-0 gap-3 sm:grid-cols-2">
+      {list.map((a) => <AccountCard key={a.id} account={a} balance={data.balances.get(a.id) ?? 0} compact onClick={() => nav(`/economia/cuentas/${a.id}`)} />)}
+      {!list.length && <Panel><Empty k="accountCards" title="Sin cuentas elegidas" description="Elige qué cuentas mostrar en Ajustes → Personalizar inicio." /></Panel>}
+    </motion.section>
+  );
+}
+
+function RecentByType({ k, type }: { k: string; type: 'expense' | 'income' }) {
+  const data = useHomeFinance();
+  const items = data ? data.txs.filter((t) => t.type === type).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 5) : [];
+  return (
+    <Panel>
+      <Title k={k} />
+      {!data ? <Loading /> : items.length === 0 ? (
+        <Empty k={k} title={type === 'expense' ? 'Sin gastos' : 'Sin ingresos'} action={<AddButton label={type === 'expense' ? 'Gasto' : 'Ingreso'} onClick={() => openForm(type === 'expense' ? expenseDef : incomeDef)} />} />
+      ) : (
+        <MiniMovements items={items} data={data} />
+      )}
+    </Panel>
+  );
+}
+const RecentExpensesSection = () => <RecentByType k="recentExpenses" type="expense" />;
+const RecentIncomeSection = () => <RecentByType k="recentIncome" type="income" />;
+
+function DebtsSection() {
+  const data = useHomeFinance();
+  const { name } = usePeople();
+  const pending = data?.debts.filter((d) => d.amount > 0) ?? [];
+  return (
+    <Panel>
+      <Title k="debts" count={pending.length || undefined} />
+      {!data ? <Loading /> : pending.length === 0 ? (
+        <Empty k="debts" title="Todo en orden" description="Nadie debe nada a nadie." />
+      ) : (
+        <ul className="space-y-1">
+          {pending.slice(0, 5).map((d) => (
+            <RowLink key={`${d.fromId}>${d.toId}`} to="/economia?tab=shared" aside={<span className="shrink-0 text-sm font-bold text-accent-ink tabular">{formatMoney(d.amount)}</span>}>
+              <Primary>{name(d.fromId)} debe a {name(d.toId)}</Primary>
+              <Secondary>Liquidado {formatMoney(d.settled)} de {formatMoney(d.generated)}</Secondary>
+            </RowLink>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function ContributionsSection() {
+  const data = useHomeFinance();
+  const { name } = usePeople();
+  const shared = data?.accounts.filter((a) => !a.archived && a.holders.length > 1) ?? [];
+  return (
+    <Panel>
+      <Title k="contributions" />
+      {!data ? <Loading /> : shared.length === 0 ? (
+        <Empty k="contributions" title="Sin cuentas compartidas" description="Crea una cuenta con varios titulares para seguir sus aportaciones." />
+      ) : (
+        <div className="space-y-4">
+          {shared.slice(0, 3).map((a) => {
+            const c = contributionsByPerson(a, data.txs);
+            return (
+              <div key={a.id}>
+                <p className="mb-1.5 flex justify-between gap-2 text-sm"><span className="truncate font-semibold">{a.name}</span><span className="shrink-0 font-bold tabular">{formatMoney(c.total, a.currency)}</span></p>
+                {c.people.map((p) => (
+                  <div key={p.personId} className="mb-1">
+                    <p className="flex justify-between gap-2 text-xs text-muted"><span className="truncate">{name(p.personId)}</span><span className="shrink-0 tabular">{formatMoney(p.contributed, a.currency)} · {p.pct} %</span></p>
+                    <ProgressBar value={p.pct} color={a.color} height={5} />
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export const HOME_WIDGETS: Record<string, ComponentType> = {
   tasks: TasksSection,
   shopping: ShoppingSection,
@@ -843,6 +989,13 @@ export const HOME_WIDGETS: Record<string, ComponentType> = {
   wishlist: WishlistSection,
   economy: EconomySection,
   finances: FinancesSection,
+  totalBalance: TotalBalanceSection,
+  accountsSummary: AccountsSummarySection,
+  accountCards: AccountCardsSection,
+  recentExpenses: RecentExpensesSection,
+  recentIncome: RecentIncomeSection,
+  debts: DebtsSection,
+  contributions: ContributionsSection,
   budgets: BudgetsSection,
   goals: GoalsSection,
   savings: SavingsSection,

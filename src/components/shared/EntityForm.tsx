@@ -16,6 +16,7 @@ import {
   CategorySelect, ChecklistEditor, ChipsSelect, ColorPicker, ContactSelect, ContactsPicker, EmojiPicker, FilePicker,
   IngredientsEditor, PhotoPicker, PrioritySelect, RatingInput, RecurrenceEditor, RelationSelect, ReminderSelect, StepsEditor, TagsInput,
 } from './Pickers';
+import { AccountSelect } from './AccountPicker';
 
 type Values = Record<string, unknown>;
 
@@ -53,6 +54,8 @@ function fieldSchema(f: FieldDef) {
         .refine((v) => !f.required || (v !== '' && v !== undefined && v !== null), REQUIRED)
         .refine((v) => f.min === undefined || !v || Number(String(v).replace(',', '.')) >= f.min, `Mínimo ${f.min}`)
         .refine((v) => f.max === undefined || !v || Number(String(v).replace(',', '.')) <= f.max, `Máximo ${f.max}`);
+    case 'account':
+      return f.required ? z.string({ error: 'Elige una cuenta' }).min(1, 'Elige una cuenta') : z.string().optional().nullable();
     default:
       // Listas, relaciones, fotos, etc.: siempre opcionales (zod 4 no acepta `undefined` en z.any() dentro de objetos).
       return z.any().optional().nullable();
@@ -211,6 +214,8 @@ export function EntityForm({ def, initial, onSaved, onCancel, onDelete, submitLa
                 return <IngredientsEditor value={v} onChange={set} />;
               case 'steps':
                 return <StepsEditor value={v} onChange={set} />;
+              case 'account':
+                return <AccountSelect value={v} onChange={set} invalid={!!error} />;
             }
           }}
         />

@@ -20,6 +20,8 @@ export class VitaDB extends Dexie {
   memories!: EntityTable<T.Memory, 'id'>;
   wishes!: EntityTable<T.Wish, 'id'>;
   transactions!: EntityTable<T.Transaction, 'id'>;
+  accounts!: EntityTable<T.Account, 'id'>;
+  transfers!: EntityTable<T.Transfer, 'id'>;
   settlements!: EntityTable<T.Settlement, 'id'>;
   budgets!: EntityTable<T.Budget, 'id'>;
   goals!: EntityTable<T.Goal, 'id'>;

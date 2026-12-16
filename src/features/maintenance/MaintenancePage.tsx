@@ -18,6 +18,8 @@ import { countdownLabel, daysUntil, formatDate, parseDate, toISODate, todayISO }
 import { centsToInput, formatMoney, toCents } from '@/utils/money';
 import { createRecord, updateRecord } from '@/database/repositories/base';
 import { uuid } from '@/utils/id';
+import { AccountSelect } from '@/components/shared/AccountPicker';
+import { getDefaultAccountId } from '@/services/accounts';
 import type { HomeMaintenance } from '@/types/entities';
 
 export default function MaintenancePage() {
@@ -90,6 +92,7 @@ function DoneDialog({ item, onClose }: { item: HomeMaintenance | null; onClose: 
   const [cost, setCost] = useState('');
   const [notes, setNotes] = useState('');
   const [asExpense, setAsExpense] = useState(true);
+  const [accountId, setAccountId] = useState<string | undefined>();
   const reset = () => { setDate(todayISO()); setCost(''); setNotes(''); onClose(); };
   const submit = async () => {
     if (!item) return;
@@ -102,7 +105,7 @@ function DoneDialog({ item, onClose }: { item: HomeMaintenance | null; onClose: 
       history: [...(item.history ?? []), { id: uuid(), date, cost: cents, notes: notes || undefined }],
     });
     if (asExpense && cents) {
-      await createRecord('transactions', { type: 'expense', title: item.title, amount: cents, date, category: 'Hogar', maintenanceId: item.id, payerId: 'me' });
+      await createRecord('transactions', { type: 'expense', title: item.title, amount: cents, date, category: 'Hogar', maintenanceId: item.id, payerId: 'me', personId: 'me', accountId: accountId ?? (await getDefaultAccountId()) });
     }
     toast.success(nextDate ? `Registrado. Próxima vez: ${formatDate(nextDate)}` : 'Mantenimiento registrado');
     reset();
@@ -114,6 +117,7 @@ function DoneDialog({ item, onClose }: { item: HomeMaintenance | null; onClose: 
         <Field label="Coste" htmlFor="m-cost" optional><Input id="m-cost" inputMode="decimal" placeholder={item?.cost ? centsToInput(item.cost) : '0,00'} value={cost} onChange={(e) => setCost(e.target.value)} trailing="€" /></Field>
         <Field label="Notas" htmlFor="m-notes" optional><Textarea id="m-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <Switch checked={asExpense} onChange={setAsExpense} label="Registrar el coste como gasto" description="Aparecerá en Economía, vinculado a este mantenimiento" />
+        {asExpense && <Field label="Cuenta de pago"><AccountSelect value={accountId} onChange={setAccountId} /></Field>}
         {item?.frequencyDays ? <p className="text-xs text-muted">La próxima revisión se programará automáticamente ({optionLabel(FREQUENCIES, String(item.frequencyDays)).toLowerCase()}).</p> : null}
       </div>
     </Modal>

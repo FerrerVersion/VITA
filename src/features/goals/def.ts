@@ -11,6 +11,7 @@ export const goalDef: EntityDef = {
     { name: 'title', label: 'Nombre', type: 'text', required: true, placeholder: 'Aprender italiano' },
     { name: 'category', label: 'Categoría', type: 'category', scope: 'goals', baseOptions: GOAL_CATEGORIES, half: true },
     { name: 'deadline', label: 'Fecha objetivo', type: 'date', half: true },
+    { name: 'accountId', label: 'Cuenta', type: 'relation', relation: { table: 'accounts', label: (r) => r.name, filter: (r) => !r.archived }, advanced: true, half: true, hint: 'Cuenta económica relacionada' },
     { name: 'priority', label: 'Prioridad', type: 'priority' },
     { name: 'autoProgress', label: 'Progreso automático', type: 'boolean', placeholder: 'Calcular a partir de hitos y subobjetivos' },
     { name: 'progress', label: 'Progreso manual (%)', type: 'number', min: 0, max: 100, showIf: (v) => !v.autoProgress, suffix: '%' },

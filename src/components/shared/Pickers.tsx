@@ -7,6 +7,7 @@ import { addCustomCategory } from '@/database/repositories/categories';
 import { saveFiles, saveFile, useFileUrl } from '@/storage/files';
 import { BlobImage, Avatar } from '@/components/ui/Media';
 import { Input, Select, Checkbox, Chip } from '@/components/ui/Field';
+import { usePeople, type Person } from '@/services/people';
 import { toast } from '@/components/ui/Toast';
 import { COLOR_SWATCHES, ICON_EMOJIS, PRIORITIES, UNITS, type Option } from '@/constants/options';
 import { WEEKDAY_SHORT } from '@/services/recurrence';
@@ -180,34 +181,49 @@ export function useContacts() {
 }
 
 export function ContactSelect({ value, onChange, placeholder = 'Nadie' }: { value?: string; onChange: (v: string | undefined) => void; placeholder?: string }) {
-  const contacts = useContacts();
+  const { people } = usePeople();
   return (
-    <Select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} placeholder={placeholder} options={[{ value: 'me', label: 'Yo' }, ...contacts.map((c) => ({ value: c.id, label: `${c.name} ${c.lastName ?? ''}`.trim() }))]} />
+    <Select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} placeholder={placeholder} options={people.map((p) => ({ value: p.id, label: p.fullName }))} />
+  );
+}
+
+/** Persona con su foto (o iniciales) y nombre. */
+export function PersonChip({ person, active, onClick, size = 26 }: { person: Person; active?: boolean; onClick?: () => void; size?: number }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn('flex h-9 max-w-full min-w-0 items-center gap-2 rounded-full border pr-3 pl-1 text-[13px] font-semibold transition-colors', active ? 'border-transparent bg-ink text-bg' : 'border-line bg-surface text-ink-2 hover:border-line-strong')}
+    >
+      <Avatar photoId={person.photoId} name={person.name} emoji={person.emoji} color={person.color} size={size} />
+      <span className="truncate">{person.name}</span>
+    </button>
+  );
+}
+
+/** Selección de una persona (perfil o contacto) con fotografías. */
+export function PersonPicker({ value, onChange, ids }: { value?: string; onChange: (v: string) => void; ids?: string[] }) {
+  const { people } = usePeople();
+  const list = ids ? people.filter((p) => ids.includes(p.id)) : people;
+  return (
+    <div className="flex flex-wrap gap-2" role="radiogroup">
+      {list.map((p) => (
+        <PersonChip key={p.id} person={p} active={value === p.id} onClick={() => onChange(p.id)} />
+      ))}
+    </div>
   );
 }
 
 export function ContactsPicker({ value = [], onChange, includeMe }: { value?: string[]; onChange: (v: string[]) => void; includeMe?: boolean }) {
-  const contacts = useContacts();
+  const { people } = usePeople();
+  const list = includeMe ? people : people.filter((p) => !p.isMe);
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
-  if (!contacts.length && !includeMe) return <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-muted">Añade personas en el módulo «Personas» para relacionarlas aquí.</p>;
+  if (!list.length) return <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-muted">Añade personas en el módulo «Personas» para relacionarlas aquí.</p>;
   return (
     <div className="flex flex-wrap gap-2">
-      {includeMe && (
-        <Chip active={value.includes('me')} onClick={() => toggle('me')}>
-          Yo
-        </Chip>
-      )}
-      {contacts.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          onClick={() => toggle(c.id)}
-          aria-pressed={value.includes(c.id)}
-          className={cn('flex h-9 items-center gap-2 rounded-full border pr-3 pl-1 text-[13px] font-semibold transition-colors', value.includes(c.id) ? 'border-transparent bg-ink text-bg' : 'border-line bg-surface text-ink-2')}
-        >
-          <Avatar photoId={c.photoIds?.[0]} name={c.name} lastName={c.lastName} color={c.color} size={26} />
-          {c.name}
-        </button>
+      {list.map((p) => (
+        <PersonChip key={p.id} person={p} active={value.includes(p.id)} onClick={() => toggle(p.id)} />
       ))}
     </div>
   );

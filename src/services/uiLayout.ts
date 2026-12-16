@@ -20,6 +20,8 @@ export interface UiLayout {
   };
   /** Los tres accesos centrales de la barra inferior, en orden (Inicio y Más son fijos). */
   nav: string[];
+  /** Cuentas que se muestran en la sección «Cuenta específica» de Inicio. */
+  homeAccounts?: string[];
   updatedAt?: string;
 }
 
@@ -59,7 +61,7 @@ export function normalizeLayout(raw: unknown): UiLayout {
   const visible = unique(r.home?.visible).filter((k) => HOME_SECTION_BY_KEY[k]);
   const hidden = unique(r.home?.hidden).filter((k) => HOME_SECTION_BY_KEY[k] && !visible.includes(k));
   for (const k of ALL_HOME) if (!visible.includes(k) && !hidden.includes(k)) hidden.push(k);
-  return { version: 1, home: { visible, hidden }, nav: normalizeNav(r.nav), updatedAt: r.updatedAt };
+  return { version: 1, home: { visible, hidden }, nav: normalizeNav(r.nav), homeAccounts: unique(r.homeAccounts), updatedAt: r.updatedAt };
 }
 
 export async function getUiLayout(): Promise<UiLayout> {
@@ -110,6 +112,8 @@ export const showAllHome = () =>
 export const hideAllHome = () => updateUiLayout((l) => ({ ...l, home: { visible: [], hidden: [...l.home.visible, ...l.home.hidden] } }));
 
 export const resetHome = () => updateUiLayout((l) => ({ ...l, home: defaultLayout().home }));
+
+export const setHomeAccounts = (ids: string[]) => updateUiLayout((l) => ({ ...l, homeAccounts: ids }));
 
 // ——— Operaciones de la barra inferior ———
 

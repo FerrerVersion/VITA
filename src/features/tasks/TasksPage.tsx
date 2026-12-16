@@ -18,6 +18,7 @@ import { todayISO, formatDate } from '@/utils/dates';
 import { nowISO } from '@/utils/id';
 import { cn } from '@/utils/cn';
 import type { Task } from '@/types/entities';
+import { usePeople } from '@/services/people';
 
 type View = 'today' | 'upcoming' | 'pending' | 'overdue' | 'all' | 'completed' | 'archived';
 
@@ -78,7 +79,8 @@ export default function TasksPage() {
   }, [all, view, today]);
 
   const categories = [...new Set((all ?? []).map((t) => t.category).filter(Boolean))] as string[];
-  const contactName = (id?: string) => (id === 'me' ? 'Yo' : contacts.find((c) => c.id === id)?.name);
+  const people = usePeople();
+  const contactName = (id?: string) => (id === 'me' ? people.me.name : contacts.find((c) => c.id === id)?.name);
 
   return (
     <Page>
@@ -103,7 +105,7 @@ export default function TasksPage() {
         filters={[
           { key: 'priority', label: 'Prioridad', options: PRIORITIES, get: (t) => t.priority },
           { key: 'category', label: 'Categoría', options: categories.map((c) => ({ value: c, label: c })), get: (t) => t.category },
-          { key: 'assignee', label: 'Responsable', options: [{ value: 'me', label: 'Yo' }, ...contacts.map((c) => ({ value: c.id, label: c.name }))], get: (t) => t.assigneeId },
+          { key: 'assignee', label: 'Responsable', options: [{ value: 'me', label: people.me.name }, ...contacts.map((c) => ({ value: c.id, label: c.name }))], get: (t) => t.assigneeId },
           ...(view === 'all' ? [{ key: 'status', label: 'Estado', options: TASK_STATUS, get: (t: Task) => t.status }] : []),
         ]}
         sorts={[

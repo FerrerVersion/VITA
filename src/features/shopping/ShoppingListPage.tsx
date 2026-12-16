@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, CheckCheck, ChevronDown, Copy, History, ListChecks, Pencil, Plus, ShoppingBasket, Trash2, X, ArrowRightLeft, CircleCheck } from 'lucide-react';
+import { Archive, CheckCheck, ChevronDown, Copy, History, ListChecks, Pencil, Plus, ShoppingBasket, Trash2, X, ArrowRightLeft, CircleCheck, Receipt } from 'lucide-react';
 import { db } from '@/database/db';
 import { Page, PageHeader } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/Toast';
 import { openForm } from '@/components/shared/formStore';
 import { deleteWithUndo, duplicate, setField } from '@/components/shared/actions';
 import { shoppingItemDef, shoppingListDef } from './def';
+import { expenseDef } from '@/features/finances/def';
 import { addToList, setBought } from './service';
 import { removeRecords, restoreSnapshot } from '@/database/repositories/base';
 import { formatMoney } from '@/utils/money';
@@ -122,6 +123,13 @@ export default function ShoppingListPage() {
               { label: 'Recuperar productos anteriores', icon: History, onSelect: () => setRecoverOpen(true) },
               { label: 'Duplicar lista', icon: Copy, onSelect: async () => { const nid = await duplicate('shoppingLists', list.id, { status: 'active' }); if (nid) nav(`/compra/${nid}`); } },
               { label: 'Marcar lista como completada', icon: CircleCheck, onSelect: () => setField('shoppingLists', list.id, { status: 'completed' }).then(() => toast.success('Lista completada')) },
+              {
+                label: 'Registrar gasto de la compra', icon: Receipt, onSelect: () => {
+                  const bought = all.filter((i) => i.bought);
+                  const amount = (bought.length ? bought : all).reduce((a, i) => a + (i.realPrice ?? (i.estimatedPrice ?? 0) * (i.quantity ?? 1)), 0);
+                  openForm(expenseDef, { title: `Compra · ${list.name}`, category: 'Alimentación', amount: amount || undefined, notes: bought.length ? `${bought.length} productos comprados` : undefined });
+                },
+              },
               { label: 'Archivar lista', icon: Archive, onSelect: () => setField('shoppingLists', list.id, { status: 'archived' }).then(() => nav('/compra')) },
               'divider',
               {

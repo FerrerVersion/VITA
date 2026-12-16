@@ -26,12 +26,20 @@ Otros scripts: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`
 | --- | --- |
 | Organización | Inicio (panel), Tareas (subtareas, prioridades, recurrencia), Lista de compra (varias listas, alta rápida «2 kg naranjas», categorías automáticas, productos frecuentes), Calendario (día/semana/mes/agenda, agrega todo lo que tiene fecha), Notas |
 | Vida personal | Fechas importantes, Planes, Recuerdos (fotos, visor), Lista de deseos, Personas |
-| Economía | Gastos e ingresos (incluye gastos compartidos y liquidaciones), Presupuestos, Objetivos (hitos, subobjetivos), Huchas virtuales (aportaciones, retiradas, estimación) |
+| Economía | Cuentas económicas locales (personales, compartidas con % por titular, ahorro, efectivo, viajes…), movimientos por cuenta (ingreso, gasto, transferencia, aportación, retirada, ajuste), gastos compartidos con deudas y liquidaciones totales o parciales, análisis por cuenta, Presupuestos, Objetivos (hitos, subobjetivos), Huchas virtuales (aportaciones, retiradas, estimación) |
 | Viajes | Viajes (itinerario, logística, equipaje, pendientes, gastos, recuerdos), Destinos pendientes (convertir en viaje) |
 | Hogar | Alimentación (menú día/semana/mes, duplicar, menús favoritos, ingredientes a la compra), Recetas (raciones escalables, modo cocina), Inventario (stock mínimo, caducidades), Mantenimiento (periodicidad, historial), Mascotas, Vehículos (repostajes, consumo, mantenimiento por fecha/km), Documentos (PDF/imagen, caducidad) |
 | Sistema | Búsqueda global (Ctrl/Cmd + K), Notificaciones internas y nativas opcionales, Estadísticas, Perfil, Ajustes |
 
 Integraciones entre módulos: los gastos de mascotas, vehículos, mantenimiento y viajes se crean como movimientos vinculados; recetas y menús envían ingredientes a la compra (descontando inventario); fechas de todos los módulos aparecen en el calendario y en las notificaciones.
+
+## Economía: cuentas y personas
+
+- Las cuentas son registros locales (no bancos reales ni usuarios). Cada movimiento pertenece a una cuenta y los saldos se calculan a partir del saldo inicial y los movimientos.
+- Transferencias, aportaciones y liquidaciones con cuentas se guardan como un registro `transfers` y sus patas en una única transacción de IndexedDB; no cuentan como ingreso ni gasto y se editan y eliminan juntas.
+- Las deudas se derivan de los gastos compartidos (pagado − parte de cada uno; si se paga desde una cuenta compartida, cada titular pone su participación) menos las liquidaciones.
+- Las personas se guardan por id (`me` para el perfil): el nombre y la foto del perfil sustituyen a «Yo» en todos los movimientos, también en los antiguos. Un contacto puede vincularse al perfil desde Perfil para no aparecer duplicado.
+- La migración v2 de Dexie crea «Cuenta principal» y le asigna los movimientos existentes sin cambiar importes.
 
 ## Personalización
 

@@ -44,6 +44,9 @@ export interface EntityListProps<T extends Item> {
   defaultView?: 'list' | 'grid';
   onOpen?: (item: T) => void;
   extraActions?: (item: T) => MenuEntry[];
+  /** Sustituyen a las acciones por defecto (p. ej. movimientos enlazados que se editan juntos). */
+  onEdit?: (item: T) => void;
+  onDuplicate?: (item: T) => void;
   empty: { icon: LucideIcon; title: string; description?: string; color?: string };
   newInitial?: () => Record<string, unknown>;
   newLabel?: string;
@@ -56,7 +59,7 @@ export interface EntityListProps<T extends Item> {
 }
 
 export function EntityList<T extends Item>(props: EntityListProps<T>) {
-  const { def, items, search, filters = [], sorts = [], renderRow, renderCard, viewKey, defaultView = 'list', onOpen, extraActions, empty, newInitial, groupBy, toolbarExtra, gridClassName, pageSize = 60, bulkActions } = props;
+  const { def, items, search, filters = [], sorts = [], renderRow, renderCard, viewKey, defaultView = 'list', onOpen, extraActions, onEdit, onDuplicate, empty, newInitial, groupBy, toolbarExtra, gridClassName, pageSize = 60, bulkActions } = props;
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const toggleSel = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -103,9 +106,9 @@ export function EntityList<T extends Item>(props: EntityListProps<T>) {
   }, [items, query, active, sort, filters, sorts, search]);
 
   const actionsFor = (item: T): MenuEntry[] => [
-    { label: 'Editar', icon: Pencil, onSelect: () => openForm(def, item) },
+    { label: 'Editar', icon: Pencil, onSelect: () => (onEdit ? onEdit(item) : openForm(def, item)) },
     ...(extraActions?.(item) ?? []),
-    { label: 'Duplicar', icon: Copy, onSelect: () => duplicate(def.table, item.id) },
+    { label: 'Duplicar', icon: Copy, onSelect: () => (onDuplicate ? onDuplicate(item) : duplicate(def.table, item.id)) },
     ...(def.favorite ? [{ label: item.favorite ? 'Quitar de favoritos' : 'Marcar favorito', icon: Heart, onSelect: () => toggleFavorite(def.table, item.id, item.favorite) }] : []),
     'divider',
     { label: 'Eliminar', icon: Trash2, danger: true, onSelect: () => deleteWithUndo(def.table, [item.id]) },

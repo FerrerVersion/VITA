@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity as ActivityIcon, Cake, Check, Settings } from 'lucide-react';
+import { Activity as ActivityIcon, Cake, Check, Link2, Settings, Unlink } from 'lucide-react';
 import { db } from '@/database/db';
 import { Page, PageHeader } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,10 @@ import { toast } from '@/components/ui/Toast';
 import { ColorPicker, EmojiPicker, PhotoPicker } from '@/components/shared/Pickers';
 import { useProfile } from '@/hooks/useData';
 import { saveProfile } from '@/services/profile';
+import { linkContactToProfile, usePeople } from '@/services/people';
+import { Select } from '@/components/ui/Field';
+import { useContacts } from '@/components/shared/Pickers';
+import { normalize } from '@/utils/text';
 import { MODULE_BY_KEY, MODULE_BY_TABLE } from '@/constants/modules';
 import { formatDate, relativeFromNow, daysUntil, nextAnnual, toISODate } from '@/utils/dates';
 
@@ -76,6 +80,7 @@ export default function ProfilePage() {
               <Button variant="primary" icon={Check} onClick={save} disabled={!dirty}>Guardar cambios</Button>
             </div>
           </section>
+          <LinkContactCard />
         </div>
         <aside className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -106,5 +111,51 @@ export default function ProfilePage() {
         </aside>
       </div>
     </Page>
+  );
+}
+
+/** Vincula un contacto existente con el perfil para que no aparezca duplicado en Economía. */
+function LinkContactCard() {
+  const profile = useProfile();
+  const contacts = useContacts();
+  const { me } = usePeople();
+  const linked = contacts.find((c) => c.id === profile?.linkedContactId);
+  const suggestion = !linked && profile?.name ? contacts.find((c) => normalize(c.name) === normalize(profile.name)) : undefined;
+  const [choice, setChoice] = useState('');
+  const link = async (id: string | undefined) => {
+    await linkContactToProfile(id);
+    toast.success(id ? 'Contacto vinculado a tu perfil' : 'Contacto desvinculado');
+    setChoice('');
+  };
+  return (
+    <section className="card p-5">
+      <h3 className="mb-1 flex items-center gap-2 font-bold"><Link2 size={17} className="text-accent-strong" /> Tú en Economía</h3>
+      <p className="mb-4 text-sm text-muted">En gastos compartidos, cuentas y deudas apareces con tu nombre y tu foto. Se actualiza en todos los movimientos al cambiar el perfil.</p>
+      <div className="mb-4 flex items-center gap-3 rounded-xl bg-surface-2 p-3">
+        <Avatar photoId={me.photoId} name={me.name} emoji={me.emoji} color={me.color} size={40} />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{me.fullName}</p>
+          <p className="text-xs text-muted">{linked ? `Vinculado con el contacto «${[linked.name, linked.lastName].filter(Boolean).join(' ')}»` : 'Perfil principal'}</p>
+        </div>
+      </div>
+      {linked ? (
+        <Button variant="secondary" size="sm" icon={Unlink} onClick={() => link(undefined)}>Desvincular contacto</Button>
+      ) : (
+        <div className="space-y-3">
+          {suggestion && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm">
+              <span className="min-w-0 flex-1">Hay un contacto llamado <b>{suggestion.name}</b>. Si eres tú, vincúlalo para no aparecer dos veces.</span>
+              <Button size="sm" variant="primary" icon={Link2} onClick={() => link(suggestion.id)}>Vincular</Button>
+            </div>
+          )}
+          {contacts.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <Select aria-label="Contacto que eres tú" value={choice} onChange={(e) => setChoice(e.target.value)} placeholder="Este contacto soy yo…" options={contacts.map((c) => ({ value: c.id, label: [c.name, c.lastName].filter(Boolean).join(' ') }))} className="min-w-0 flex-1" />
+              <Button variant="secondary" icon={Link2} disabled={!choice} onClick={() => link(choice)}>Vincular</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
